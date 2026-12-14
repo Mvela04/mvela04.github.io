@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <title>Top 100 Played Games</title>
+  <title>Longest Games by Year, 2000–2008</title>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
       </a>
       <a class="ghost-link" href="./top-games.html" aria-current="page">
         <img src="./images/pacman-pink.png" alt="">
-        <span>Top 100 played</span>
+        <span>Longest games by year</span>
       </a>
       <a class="ghost-link" href="./index.html?character=ms">
         <img src="./images/pacman-blue.png" alt="">
@@ -31,29 +31,44 @@
 
   <main>
     <p><a href="./index.html" style="color:#facc15">← Back to Pac-Man visualization</a></p>
-    <h1 class="page-title">Top 100 Played Games</h1>
+    <h1 class="page-title">Longest Games by Year, 2000–2008</h1>
     <p class="intro">
-      Ranked by the number of HowLongToBeat users who submitted playtime
-      reports across all play styles. The year is the game's release year.
-      Report counts are a proxy for popularity, not total players or sales.
+      Games are sorted from longest to shortest main-story time. Choose a year
+      to see its longest games first. HowLongToBeat supplies 2000–2004;
+      CORGIS supplies 2005–2008, using median main-story hours.
     </p>
-    <label class="top-search">
-      Search game title or year
-      <input id="top-search" type="search" placeholder="Search the top 100">
-    </label>
-    <p id="top-status" role="status" aria-live="polite">Loading the ranked games…</p>
-    <p id="top-count" class="results-count"></p>
+
+    <section class="longest-game-filter" aria-label="Filter longest games by year">
+      <label for="year-filter">Release year</label>
+      <select id="year-filter">
+        <option value="all">All years</option>
+        <option value="2000">2000</option>
+        <option value="2001">2001</option>
+        <option value="2002">2002</option>
+        <option value="2003">2003</option>
+        <option value="2004">2004</option>
+        <option value="2005">2005</option>
+        <option value="2006">2006</option>
+        <option value="2007">2007</option>
+        <option value="2008">2008</option>
+      </select>
+    </section>
+
+    <p id="longest-status" role="status" aria-live="polite">Loading game data…</p>
+    <p id="longest-summary" class="longest-summary"></p>
+    <p id="longest-count" class="results-count"></p>
+
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Rank</th>
             <th>Game</th>
             <th>Release year</th>
-            <th>Playtime reports</th>
+            <th>Main-story hours</th>
+            <th>Dataset</th>
           </tr>
         </thead>
-        <tbody id="top-games-list"></tbody>
+        <tbody id="longest-games-list"></tbody>
       </table>
     </div>
   </main>

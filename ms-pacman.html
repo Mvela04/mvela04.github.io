@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Ms. Pac-Man Game Lengths, 2000–2004</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="chart-home">
+  <a class="study-corner-button" href="./user-study.html">User study</a>
+
+  <header class="site-header">
+    <nav class="ghost-nav" aria-label="Explore the project">
+      <a class="ghost-link" href="./genres.html">
+        <img src="./images/pacman-red.png" alt="">
+        <span>View Genres 2000–2008</span>
+      </a>
+      <a class="ghost-link" href="./top-games.html">
+        <img src="./images/pacman-pink.png" alt="">
+        <span>Top 100 played</span>
+      </a>
+      <a class="ghost-link" href="./index.html">
+        <img src="./images/pacman-blue.png" alt="">
+        <span>Original Pac-Man view</span>
+      </a>
+      <button class="ghost-link" id="nostalgia-toggle" type="button" aria-pressed="false">
+        <img src="./images/pacman-yellow.png" alt="">
+        <span>Nostalgia mode</span>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <h1 id="chart-title">Ms. Pac-Man Game Lengths, 2000–2004</h1>
+    <p class="intro">
+      Each dot is a game released from 2000 through 2004. Dot area represents
+      its HowLongToBeat main-story estimate. Hover over a dot to see its title,
+      platform, year, and story length.
+    </p>
+    <p id="status" role="status" aria-live="polite">
+      Loading game data and arranging the dots…
+    </p>
+
+    <section class="size-filter-controls" aria-label="Dot size filters">
+      <label for="max-hours">
+        Maximum game length shown:
+        <output id="max-hours-value" for="max-hours">Loading…</output>
+      </label>
+      <input id="max-hours" type="range" min="1" max="1800" step="1" value="60" disabled>
+      <div class="size-filter-actions">
+        <button id="reset-size-filters" type="button" disabled>Reset size filters</button>
+        <span id="size-filter-status" class="size-filter-status" role="status" aria-live="polite"></span>
+      </div>
+      <p>Use the 10-, 30-, and 60-hour circles in the chart legend to hide or restore dot-size groups.</p>
+    </section>
+
+    <div id="chart"></div>
+  </main>
+
+  <script type="module" src="./ms%20pacman.js"></script>
+</body>
+</html>

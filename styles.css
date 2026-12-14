@@ -309,3 +309,94 @@
     outline: 2px solid #facc15;
     outline-offset: 3px;
   }
+  .study-corner-button {
+    position: fixed;
+    z-index: 10;
+    top: 12px;
+    left: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 7px 11px;
+    color: #f9fafb;
+    background: #111318;
+    border: 1px solid #343842;
+    border-radius: 8px;
+    font-size: .82rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 35%);
+  }
+  
+  .study-corner-button:hover,
+  .study-corner-button:focus-visible {
+    border-color: #facc15;
+    background: #191c24;
+    outline: none;
+  }
+  
+  .study-page main {
+    padding-top: 62px;
+  }
+  
+  .chart-home .site-header {
+    padding-top: 58px;
+  }
+  
+  .study-intro {
+    max-width: 760px;
+    margin: 0 auto 24px;
+    color: #cbd5e1;
+    text-align: center;
+    line-height: 1.5;
+  }
+  
+  .study-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 32px;
+  }
+  
+  .study-card {
+    margin: 0;
+    min-width: 0;
+    padding: 20px;
+    background: #111318;
+    border: 1px solid #282b33;
+    border-radius: 12px;
+  }
+  
+  .study-card:first-child {
+    grid-column: 1 / -1;
+  }
+  
+  .study-card:last-child {
+    grid-column: 1 / -1;
+    width: calc(50% - 16px);
+    justify-self: center;
+  }
+  
+  .study-card figcaption {
+    margin-bottom: 18px;
+  }
+  
+  .study-card img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+  
+  @media (max-width: 700px) {
+    .study-gallery {
+      grid-template-columns: 1fr;
+    }
+  
+    .study-card:first-child,
+    .study-card:last-child {
+      grid-column: auto;
+      width: auto;
+    }
+  }

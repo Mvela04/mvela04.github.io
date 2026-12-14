@@ -1,18 +1,18 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
-const status = document.querySelector("#top-status");
-const search = document.querySelector("#top-search");
-const tableBody = document.querySelector("#top-games-list");
-const count = document.querySelector("#top-count");
+const status = document.querySelector("#longest-status");
+const yearFilter = document.querySelector("#year-filter");
+const tableBody = document.querySelector("#longest-games-list");
+const summary = document.querySelector("#longest-summary");
+const count = document.querySelector("#longest-count");
 
 let games = [];
 
 function render() {
-  const term = search.value.trim().toLowerCase();
+  const selectedYear = yearFilter.value;
 
   const filtered = games.filter((game) =>
-    game.title.toLowerCase().includes(term) ||
-    String(game.year).includes(term)
+    selectedYear === "all" || String(game.year) === selectedYear
   );
 
   tableBody.replaceChildren(
@@ -20,10 +20,10 @@ function render() {
       const row = document.createElement("tr");
 
       for (const value of [
-        game.rank,
         game.title,
         game.year,
-        game.reports.toLocaleString()
+        game.hours.toFixed(1),
+        game.source
       ]) {
         const cell = document.createElement("td");
         cell.textContent = value;
@@ -34,40 +34,77 @@ function render() {
     })
   );
 
-  count.textContent = `Showing ${filtered.length} of ${games.length} games`;
+  count.textContent =
+    `Showing ${filtered.length.toLocaleString()} games`;
 
-  if (!filtered.length) {
+  if (filtered.length) {
+    const longest = filtered[0];
+
+    summary.textContent = selectedYear === "all"
+      ? `Longest overall: ${longest.title} (${longest.year}), ${longest.hours.toFixed(1)} hours.`
+      : `Longest in ${selectedYear}: ${longest.title}, ${longest.hours.toFixed(1)} hours.`;
+  } else {
+    summary.textContent =
+      "No games with a recorded main-story length were found for this year.";
+
     const row = document.createElement("tr");
     const cell = document.createElement("td");
 
     cell.colSpan = 4;
     cell.className = "empty";
-    cell.textContent = "No games match your search.";
+    cell.textContent = "No qualifying games for this year.";
     row.append(cell);
     tableBody.append(row);
   }
 }
 
 try {
-  const rows = await d3.csv(
-    new URL("./data/top_100_played.csv", import.meta.url)
+  const [hltbRows, videoRows] = await Promise.all([
+    d3.csv(new URL("./data/hltb_dataset.csv", import.meta.url)),
+    d3.csv(new URL("./data/video_games.csv", import.meta.url))
+  ]);
+
+  const hltbGames = hltbRows
+    .filter((row) => row.type === "game")
+    .map((row) => ({
+      title: row.name || "Untitled",
+      year: Number(row.release_year),
+      hours: Number(row.main_story),
+      source: "HowLongToBeat"
+    }))
+    .filter((game) =>
+      game.year >= 2000 &&
+      game.year <= 2004 &&
+      Number.isFinite(game.hours) &&
+      game.hours > 0
+    );
+
+  const corgisGames = videoRows
+    .map((row) => ({
+      title: row.Title || "Untitled",
+      year: Number(row["Release.Year"]),
+      hours: Number(row["Length.Main Story.Median"]),
+      source: "CORGIS Video Games"
+    }))
+    .filter((game) =>
+      game.year >= 2005 &&
+      game.year <= 2008 &&
+      Number.isFinite(game.hours) &&
+      game.hours > 0
+    );
+
+  games = [...hltbGames, ...corgisGames].sort((a, b) =>
+    d3.descending(a.hours, b.hours) ||
+    d3.ascending(a.year, b.year) ||
+    d3.ascending(a.title, b.title)
   );
 
-  games = rows
-    .map((row) => ({
-      rank: Number(row.rank),
-      title: row.title || "Untitled",
-      year: Number(row.year),
-      reports: Number(row.playtime_reports)
-    }))
-    .filter((game) => Number.isFinite(game.rank));
-
-  search.addEventListener("input", render);
+  yearFilter.addEventListener("change", render);
   render();
-  status.textContent = "Ranked list loaded.";
+  status.textContent = "Game data loaded.";
 } catch (error) {
   console.error(error);
   status.textContent =
-    "Could not load the ranked list. Check that data/top_100_played.csv is present and open the site through a local web server.";
+    "Could not load the datasets. Check data/hltb_dataset.csv and data/video_games.csv, then open the site through a local web server.";
   status.classList.add("error");
 }
