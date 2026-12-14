@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>Game Genres, 2000–2008</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="ghost-nav" aria-label="Explore the project">
+      <a class="ghost-link" href="./genres.html" aria-current="page">
+        <img src="./images/pacman-red.png" alt="">
+        <span>View Genres 2000–2008</span>
+      </a>
+      <a class="ghost-link" href="./interactions.html?year=2006">
+        <img src="./images/pacman-pink.png" alt="">
+        <span>Games ordered by length</span>
+      </a>
+      <a class="ghost-link" href="./interactions.html?year=2007">
+        <img src="./images/pacman-blue.png" alt="">
+        <span>Ms. Pac-Man</span>
+      </a>
+      <a class="ghost-link" href="./interactions.html?year=2008">
+        <img src="./images/pacman-yellow.png" alt="">
+        <span>Toggle nostalgia mode?</span>
+      </a>
+    </nav>
+  </header>
+
+  <main>
+    <p><a href="./index.html" style="color:#facc15">← Back to Pac-Man visualization</a></p>
+    <h1>How Did Game Lengths Change by Genre?</h1>
+    <p class="intro">
+      Each small chart shows average main-story hours by release year for one
+      of the eight most common genre tags from 2000–2008. The dashed line
+      shows the average across all qualifying games.
+    </p>
+    <p id="status" role="status" aria-live="polite">Loading genre data…</p>
+    <div id="genre-chart"></div>
+    <footer>
+      Genres are comma-separated tags in the HowLongToBeat dataset. A game may
+      have multiple tags and therefore appear in more than one genre average.
+      Only games with a positive main-story duration are included; n shows the
+      number of games used for each average.
+    </footer>
+  </main>
+
+  <script type="module" src="./genres.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Explore Game Releases</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="ghost-nav" aria-label="Explore the project">
+      <a class="ghost-link" href="./interactions.html?year=2005"><img src="./images/pacman-red.png" alt=""><span>2005 releases</span></a>
+      <a class="ghost-link" href="./interactions.html?year=2006"><img src="./images/pacman-pink.png" alt=""><span>2006 releases</span></a>
+      <a class="ghost-link" href="./interactions.html?year=2007"><img src="./images/pacman-blue.png" alt=""><span>2007 releases</span></a>
+      <a class="ghost-link" href="./interactions.html?year=2008"><img src="./images/pacman-orange.png" alt=""><span>2008 releases</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <p><a href="./index.html" style="color:#facc15">← Back to Pac-Man visualization</a></p>
+    <h1 class="page-title">Explore Game Releases</h1>
+    <p class="intro">Search the games and narrow the list by release year or main-story length. Select a table heading to sort.</p>
+
+    <section class="filters" aria-label="Game filters">
+      <label>Search title or console<input id="search" type="search" placeholder="For example, PlayStation"></label>
+      <label>Release year<select id="year"><option value="all">All years</option><option>2005</option><option>2006</option><option>2007</option><option>2008</option></select></label>
+      <label>Minimum story hours<input id="min-hours" type="number" min="0" step="1" placeholder="Any"></label>
+      <label>Maximum story hours<input id="max-hours" type="number" min="0" step="1" placeholder="Any"></label>
+    </section>
+
+    <p id="status" role="status" aria-live="polite">Loading game data…</p>
+    <p id="results-count" class="results-count"></p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><button data-sort="title" type="button">Game title ↕</button></th>
+            <th><button data-sort="console" type="button">Console ↕</button></th>
+            <th><button data-sort="year" type="button">Year ↕</button></th>
+            <th><button data-sort="hours" type="button">Story hours ↕</button></th>
+          </tr>
+        </thead>
+        <tbody id="games-list"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script type="module" src="./interactions.js"></script>
+</body>
+</html>
