@@ -7,7 +7,7 @@
   <title>Average Game Story Lengths, 2000–2008</title>
   <link rel="stylesheet" href="./styles.css">
   <style>
-    body.hltb-average-page { background: radial-gradient(ellipse at 50% -20%, #24202a 0, #08090c 55%); }
+    body.hltb-average-page { background: radial-gradient(ellipse at 50% -20%, #050608 0, #08090c 55%); }
     .hltb-average-page main { padding-top: 18px; }
     .hltb-intro { max-width: 760px; margin: 10px auto 12px; color: #d0d3da; text-align: center; line-height: 1.6; }
     .hltb-source { margin: 0 auto 20px; color: #a6adbb; font-size: .85rem; text-align: center; line-height: 1.6; }
@@ -86,21 +86,21 @@
           <img src="./images/pacman-pink.png" alt="">
           <span>Longest game by year</span>
         </a>
-        <a class="ghost-link" href="./ms-pacman.html">
+        <a class="ghost-link" href="./genre-hltb.html">
           <img src="./images/pacman-blue.png" alt="">
           <span>Average game story length by 2000–2008</span>
         </a>
-        <a class="ghost-link" href="./index.html#nostalgia-toggle">
+        <button class="ghost-link" id="nostalgia-toggle" type="button" aria-pressed="false">
           <img src="./images/pacman-yellow.png" alt="">
           <span>Nostalgia Mode</span>
-        </a>
+        </button>
       </nav>
   </header>
 
   <main>
     <h1>Average Game Story Lengths, 2000–2008</h1>
     <p class="hltb-intro">Explore how average HowLongToBeat main-story durations vary by release year and genre. Select a chart point to see the titles contributing to that average.</p>
-    <p class="hltb-source"><strong>Source:</strong> HowLongToBeat dataset, <code>data/hltb_dataset.csv</code> · <strong>Measure:</strong> arithmetic mean of valid, positive <code>main_story</code> values in hours.</p>
+    <p class="hltb-source"><strong>Source:</strong> HowLongToBeat dataset
 
     <section class="hltb-panel hltb-controls" aria-label="Chart and game table filters">
       <label class="hltb-control" for="genre-filter">
@@ -166,6 +166,6 @@
     <p id="status" class="hltb-status" role="status" aria-live="polite"></p>
   </main>
 
-  <script type="module" src="./ms-pacman.js"></script>
+  <script type="module" src="./genre-hltb.js"></script>
 </body>
 </html>

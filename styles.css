@@ -47,7 +47,7 @@
   .ghost-link:hover,
   .ghost-link:focus-visible {
     background: #191c24;
-    border-color: #facc15;
+    border-color: #FFB852;
     transform: translateY(-2px);
     outline: none;
   }
@@ -144,7 +144,7 @@
     width: 100%;
     padding: 10px 11px;
     color: #f9fafb;
-    background: #111318;
+    background: #050608;
     border: 1px solid #343842;
     border-radius: 8px;
     font: inherit;
@@ -177,12 +177,12 @@
   th {
     position: sticky;
     top: 0;
-    background: #151820;
-    color: #facc15;
+    background: #050608;
+    color: #FFB852;
   }
   
   tbody tr:hover {
-    background: #151820;
+    background: #050608;
   }
   
   .empty {
@@ -204,8 +204,8 @@
     width: 100%;
     padding: 10px 11px;
     color: #f9fafb;
-    background: #111318;
-    border: 1px solid #343842;
+    background: #050608;
+    border: 1px solid #050608;
     border-radius: 8px;
     font: inherit;
   }
@@ -252,13 +252,13 @@
   }
   
   .size-filter-controls output {
-    color: #facc15;
+    color: #FFB852;
     font-weight: 700;
   }
   
   .size-filter-controls input[type="range"] {
     width: 100%;
-    accent-color: #facc15;
+    accent-color: #FFB852;
   }
   
   .size-filter-controls p {
@@ -279,7 +279,7 @@
     padding: 7px 10px;
     color: #f9fafb;
     background: #111318;
-    border: 1px solid #343842;
+    border: 1px solid #050608;
     border-radius: 7px;
     font: inherit;
     cursor: pointer;
@@ -287,7 +287,7 @@
   
   .size-filter-actions button:hover:not(:disabled),
   .size-filter-actions button:focus-visible {
-    border-color: #facc15;
+    border-color: #FFB852;
     outline: none;
   }
   
@@ -306,7 +306,7 @@
   }
   
   .size-filter-item:focus-visible {
-    outline: 2px solid #facc15;
+    outline: 2px solid #FFB852;
     outline-offset: 3px;
   }
   .study-corner-button {
@@ -331,8 +331,8 @@
   
   .study-corner-button:hover,
   .study-corner-button:focus-visible {
-    border-color: #facc15;
-    background: #191c24;
+    border-color: #FFB852;
+    background: #050608;
     outline: none;
   }
   
@@ -363,8 +363,8 @@
     margin: 0;
     min-width: 0;
     padding: 20px;
-    background: #111318;
-    border: 1px solid #282b33;
+    background: #050608;
+    border: 1px solid #050608;
     border-radius: 12px;
   }
   
@@ -429,7 +429,7 @@
   
   .survey-chart-card h3 {
     margin: 0 0 6px;
-    color: #facc15;
+    color: #FFB852;
     text-align: center;
   }
   
@@ -455,7 +455,7 @@
   }
   
   .survey-chart-wrap:focus-visible {
-    outline: 2px solid #facc15;
+    outline: 2px solid #FFB852;
     outline-offset: 3px;
   }
   
@@ -484,7 +484,7 @@
   }
   
   .survey-chart .chart-dots circle {
-    fill: #facc15;
+    fill: #FFB852;
     stroke: #050608;
     stroke-width: 3px;
     cursor: help;
@@ -492,10 +492,10 @@
   
   .survey-chart .chart-dots circle:hover,
   .survey-chart .chart-dots circle:focus-visible {
-    fill: #fb923c;
+    fill: #FFB852;
     stroke: #f9fafb;
     outline: none;
   }
   .survey-chart .chart-bars rect {
-    fill: #facc15;
+    fill: #FFB852;
   }

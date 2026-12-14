@@ -1,4 +1,5 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
+import { bindNostalgiaToggle, getNostalgiaMode, NOSTALGIA_COLORS } from "./nostalgia.js";
 
 const status = document.querySelector("#longest-status");
 const yearFilter = document.querySelector("#year-filter");
@@ -8,6 +9,7 @@ const count = document.querySelector("#longest-count");
 
 let games = [];
 let shortestFirst = false;
+let nostalgiaMode = getNostalgiaMode();
 
 function addStyles() {
   const style = document.createElement("style");
@@ -19,7 +21,7 @@ function addStyles() {
 
     body[class*="nostalgia"],
     body[data-theme="nostalgia"] {
-      --longest-accent: #A855F7;
+      --longest-accent: #ED8433;
     }
 
     #hours-sort {
@@ -93,6 +95,9 @@ function render() {
         row.append(cell);
       }
 
+      const yearColor = NOSTALGIA_COLORS.get(game.year);
+      if (nostalgiaMode && yearColor) row.children[1].style.color = yearColor;
+
       return row;
     })
   );
@@ -160,6 +165,10 @@ try {
   yearFilter.addEventListener("change", render);
 
   render();
+  bindNostalgiaToggle((enabled) => {
+    nostalgiaMode = enabled;
+    render();
+  });
   status.textContent = "HowLongToBeat data loaded.";
 } catch (error) {
   console.error(error);

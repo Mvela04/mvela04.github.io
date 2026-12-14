@@ -1,9 +1,9 @@
+import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
+
 (async () => {
   const d3 = await import("https://cdn.jsdelivr.net/npm/d3@7/+esm");
 
-  const rows = await FileAttachment("video_games.csv").csv({
-    typed: true
-  });
+  const rows = await d3.csv(new URL("./data/video_games.csv", import.meta.url));
 
   const years = [2005, 2006, 2007, 2008];
 
@@ -290,6 +290,8 @@
         )
       )
       .join("circle")
+      .attr("class", "overall-point")
+      .attr("data-year", (value) => value.year)
       .attr("cx", (value) => x(value.year))
       .attr("cy", (value) => y(value.average))
       .attr("r", 4)
@@ -310,6 +312,9 @@
         )
       )
       .join("circle")
+      .attr("class", "genre-point")
+      .attr("data-year", (value) => value.year)
+      .attr("data-base-color", series.color)
       .attr("cx", (value) => x(value.year))
       .attr("cy", (value) => y(value.average))
       .attr("r", 5)
@@ -332,6 +337,9 @@
         )
       )
       .join("text")
+      .attr("class", "sample-label")
+      .attr("data-year", (value) => value.year)
+      .attr("data-base-color", series.color)
       .attr("x", (value) => x(value.year))
       .attr("y", (value) => y(value.average) - 10)
       .attr("text-anchor", "middle")
@@ -351,6 +359,8 @@
       .call((group) =>
         group.selectAll("text")
           .attr("fill", "white")
+          .attr("class", "year-tick")
+          .attr("data-year", function() { return this.textContent; })
           .attr("font-size", 11)
       )
       .call((group) =>
@@ -415,5 +425,36 @@
       "Games can belong to multiple genres. Releases without a positive story time are excluded."
     );
 
-  return svg.node();
+  const svgNode = svg.node();
+  bindNostalgiaToggle((enabled) => {
+    const colorForYear = (year, fallback) => enabled
+      ? NOSTALGIA_COLORS.get(Number(year)) || fallback
+      : fallback;
+    const chartSelection = d3.select(svgNode);
+    chartSelection.selectAll(".overall-point")
+      .attr("fill", (value) => colorForYear(value.year, "white"));
+    chartSelection.selectAll(".genre-point")
+      .attr("fill", function(value) {
+        const base = this.getAttribute("data-base-color");
+        return colorForYear(value.year, base);
+      });
+    chartSelection.selectAll(".sample-label")
+      .attr("fill", function(value) {
+        const base = this.getAttribute("data-base-color");
+        return colorForYear(value.year, base);
+      });
+    chartSelection.selectAll(".year-tick")
+      .attr("fill", function() {
+        return colorForYear(this.dataset.year, "white");
+      });
+  });
+  return svgNode;
 })()
+.then((chart) => {
+  document.querySelector("#genre-chart").append(chart);
+  document.querySelector("#status").textContent = "";
+})
+.catch((error) => {
+  console.error(error);
+  document.querySelector("#status").textContent = `Could not load the genre chart. Check data/video_games.csv and open the page through a local web server. ${error.message}`;
+});
