@@ -1,6 +1,10 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
 const status = document.querySelector("#status");
+const nostalgiaButton = document.querySelector("#nostalgia-toggle");
+const pageParams = new URLSearchParams(location.search);
+const isMsPacman = pageParams.get("character") === "ms";
+const startInNostalgiaMode = pageParams.get("nostalgia") === "1";
 
 try {
   const rows = await d3.csv(new URL("./data/video_games.csv", import.meta.url));
@@ -13,7 +17,14 @@ try {
   ];
 
   const yearIndex = new Map(years.map((item, index) => [item.year, index]));
-  const colors = new Map(years.map((item) => [item.year, item.color]));
+  const originalColors = new Map(years.map((item) => [item.year, item.color]));
+  const nostalgiaColors = new Map([
+    [2005, "#7F7F7F"],
+    [2006, "#634194"],
+    [2007, "#FFFD61"],
+    [2008, "#ED8433"]
+  ]);
+  const colors = new Map(originalColors);
   const yearOffsets = new Map([
     [2005, -25],
     [2006, -72],
@@ -33,6 +44,11 @@ try {
       Number.isFinite(game.hours) &&
       game.hours > 0
     );
+
+  if (isMsPacman) {
+    document.querySelector("#chart-title").textContent =
+      "Ms. Pac-Man Game Lengths, 2005–2008";
+  }
 
   const width = 1000;
   const height = 850;
@@ -251,7 +267,7 @@ try {
     .attr("role", "img")
     .attr(
       "aria-label",
-      "Pac-Man-shaped visualization of video game main-story lengths, grouped by release year from 2005 to 2008"
+      `${isMsPacman ? "Ms. Pac-Man" : "Pac-Man"}-shaped visualization of video game main-story lengths, grouped by release year from 2005 to 2008`
     )
     .style("background", "#000000")
     .style("font-family", "Arial, sans-serif");
@@ -263,7 +279,7 @@ try {
     .attr("fill", "white")
     .attr("font-size", 28)
     .attr("font-weight", "bold")
-    .text("How Long Were Games from 2005–2008?");
+    .text(`${isMsPacman ? "Ms. Pac-Man" : "Pac-Man"}: Game Lengths, 2005–2008`);
 
   svg.append("text")
     .attr("x", width / 2)
@@ -273,15 +289,18 @@ try {
     .attr("font-size", 15)
     .text("Each dot is a game release. Dot area represents median main-story hours.");
 
-  const upperMouthX = centerX + pacmanRadius * Math.cos(-mouthAngle);
+  const mouthDirection = isMsPacman ? -1 : 1;
+  const upperMouthX =
+    centerX + mouthDirection * pacmanRadius * Math.cos(-mouthAngle);
   const upperMouthY = centerY + pacmanRadius * Math.sin(-mouthAngle);
-  const lowerMouthX = centerX + pacmanRadius * Math.cos(mouthAngle);
+  const lowerMouthX =
+    centerX + mouthDirection * pacmanRadius * Math.cos(mouthAngle);
   const lowerMouthY = centerY + pacmanRadius * Math.sin(mouthAngle);
 
   const pacmanPath = `
     M ${centerX} ${centerY}
     L ${upperMouthX} ${upperMouthY}
-    A ${pacmanRadius} ${pacmanRadius} 0 1 0 ${lowerMouthX} ${lowerMouthY}
+    A ${pacmanRadius} ${pacmanRadius} 0 1 ${isMsPacman ? 1 : 0} ${lowerMouthX} ${lowerMouthY}
     Z
   `;
 
@@ -292,6 +311,7 @@ try {
     .attr("d", pacmanPath);
 
   svg.append("path")
+    .attr("class", "pacman-outline")
     .attr("d", pacmanPath)
     .attr("fill", "#000000")
     .attr("stroke", "#facc15")
@@ -316,7 +336,7 @@ try {
     .selectAll("circle")
     .data(nodes)
     .join("circle")
-    .attr("cx", (game) => game.x)
+    .attr("cx", (game) => isMsPacman ? 2 * centerX - game.x : game.x)
     .attr("cy", (game) => game.y)
     .attr("r", (game) => game.radius)
     .attr("fill", (game) => colors.get(game.year))
@@ -346,6 +366,7 @@ try {
     });
 
   labels.append("text")
+    .attr("class", "year-number")
     .attr("fill", (d) => d.color)
     .attr("font-size", 22)
     .attr("font-weight", "bold")
@@ -357,42 +378,221 @@ try {
     .attr("font-size", 13)
     .text((d) => `${counts.get(d.year) || 0} game releases`);
 
+  if (isMsPacman) {
+    const bow = svg.append("g")
+      .attr("transform", "translate(747, 127) rotate(12)")
+      .attr("aria-hidden", "true");
+
+    bow.append("path")
+      .attr(
+        "d",
+        "M 0 0 C -31 -39 -65 -18 -38 7 C -62 29 -34 51 0 10 C 33 51 61 29 38 7 C 65 -18 31 -39 0 0 Z"
+      )
+      .attr("fill", "#111318")
+      .attr("stroke", "#facc15")
+      .attr("stroke-width", 4);
+
+    bow.append("circle")
+      .attr("r", 8)
+      .attr("fill", "#facc15");
+
+    svg.append("ellipse")
+      .attr("cx", 644)
+      .attr("cy", 262)
+      .attr("rx", 12)
+      .attr("ry", 20)
+      .attr("fill", "#f9fafb")
+      .attr("stroke", "#111318")
+      .attr("stroke-width", 3)
+      .attr("aria-hidden", "true");
+
+    svg.append("circle")
+      .attr("cx", 647)
+      .attr("cy", 263)
+      .attr("r", 5)
+      .attr("fill", "#111318")
+      .attr("aria-hidden", "true");
+  }
+
+  function applyPalette(palette) {
+    for (const [year, color] of palette) {
+      colors.set(year, color);
+    }
+
+    inside.selectAll("circle")
+      .attr("fill", (game) => colors.get(game.year));
+
+    labels.selectAll(".year-number")
+      .attr("fill", (year) => colors.get(year.year));
+
+    svg.select(".pacman-outline")
+      .attr(
+        "stroke",
+        palette === nostalgiaColors ? nostalgiaColors.get(2005) : "#facc15"
+      );
+  }
+
+  if (startInNostalgiaMode) {
+    applyPalette(nostalgiaColors);
+    nostalgiaButton?.setAttribute("aria-pressed", "true");
+    document.body.classList.add("nostalgia-mode");
+  }
+
+  if (nostalgiaButton) {
+    nostalgiaButton.addEventListener("click", () => {
+      const enabled = nostalgiaButton.getAttribute("aria-pressed") !== "true";
+      nostalgiaButton.setAttribute("aria-pressed", String(enabled));
+      applyPalette(enabled ? nostalgiaColors : originalColors);
+      document.body.classList.toggle("nostalgia-mode", enabled);
+    });
+  }
+
   const sizeLegend = svg.append("g")
     .attr("transform", `translate(${width / 2}, 780)`);
 
   sizeLegend.append("text")
     .attr("text-anchor", "middle")
-    .attr("y", -20)
+    .attr("y", -42)
     .attr("fill", "white")
     .attr("font-size", 16)
     .attr("font-weight", "bold")
     .text("Median main-story length");
 
-  const exampleHours = [10, 30, 60].filter((hours) => hours <= maxHours);
-  const itemSpacing = 130;
+  sizeLegend.append("text")
+    .attr("text-anchor", "middle")
+    .attr("y", -22)
+    .attr("fill", "#cbd5e1")
+    .attr("font-size", 12)
+    .text("Click a size group to hide or restore its dots");
+
+  const sizeGroups = [
+    { key: "small", exampleHours: 10, label: "≤10 hours" },
+    { key: "medium", exampleHours: 30, label: ">10–30 hours" },
+    { key: "large", exampleHours: 60, label: ">30 hours" }
+  ];
+
+  const activeSizeGroups = new Set(
+    sizeGroups.map((group) => group.key)
+  );
+
+  const sizeSlider = document.querySelector("#max-hours");
+  const sizeSliderValue = document.querySelector("#max-hours-value");
+  const sizeResetButton = document.querySelector("#reset-size-filters");
+  const sizeFilterStatus = document.querySelector("#size-filter-status");
+
+  let maxHoursShown = Math.ceil(maxHours);
+
+  sizeSlider.max = String(Math.ceil(maxHours));
+  sizeSlider.value = String(Math.ceil(maxHours));
+  sizeSlider.disabled = false;
+  sizeResetButton.disabled = false;
 
   const sizeItems = sizeLegend.selectAll(".size-item")
-    .data(exampleHours)
+    .data(sizeGroups)
     .join("g")
-    .attr("class", "size-item")
-    .attr(
-      "transform",
-      (d, i) =>
-        `translate(${(i - (exampleHours.length - 1) / 2) * itemSpacing}, 8)`
+    .attr("class", "size-item size-filter-item")
+    .attr("role", "button")
+    .attr("tabindex", 0)
+    .attr("aria-pressed", "true")
+    .attr("transform", (_, index) =>
+      `translate(${(index - 1) * 220}, 12)`
     );
 
   sizeItems.append("circle")
-    .attr("cx", -34)
-    .attr("r", (hours) => radiusScale(hours))
+    .attr("cx", -50)
+    .attr("r", (group) =>
+      radiusScale(Math.min(group.exampleHours, maxHours))
+    )
     .attr("fill", "none")
-    .attr("stroke", "white");
+    .attr("stroke", "white")
+    .attr("stroke-width", 2);
 
   sizeItems.append("text")
-    .attr("x", -15)
+    .attr("x", -30)
     .attr("y", 5)
     .attr("fill", "white")
-    .attr("font-size", 14)
-    .text((hours) => `${hours} hours`);
+    .attr("font-size", 13)
+    .text((group) => group.label);
+
+  function sizeGroupFor(hours) {
+    if (hours <= 10) return "small";
+    if (hours <= 30) return "medium";
+    return "large";
+  }
+
+  function updateSizeFilters() {
+    inside.selectAll("circle")
+      .attr("display", (game) => {
+        const groupIsSelected =
+          activeSizeGroups.has(sizeGroupFor(game.hours));
+
+        return groupIsSelected && game.hours <= maxHoursShown
+          ? null
+          : "none";
+      });
+
+    sizeItems
+      .attr("aria-pressed", (group) =>
+        String(activeSizeGroups.has(group.key))
+      )
+      .attr("aria-label", (group) => {
+        const selected = activeSizeGroups.has(group.key);
+
+        return `${group.label} dot group. ` +
+          `${selected ? "Shown" : "Hidden"}; activate to ` +
+          `${selected ? "hide" : "show"} this group.`;
+      })
+      .style("opacity", (group) =>
+        activeSizeGroups.has(group.key) ? 1 : 0.38
+      );
+
+    sizeSliderValue.textContent = `${maxHoursShown} hours`;
+
+    const visibleCount = games.filter((game) =>
+      activeSizeGroups.has(sizeGroupFor(game.hours)) &&
+      game.hours <= maxHoursShown
+    ).length;
+
+    sizeFilterStatus.textContent =
+      `Showing ${visibleCount.toLocaleString()} of ` +
+      `${games.length.toLocaleString()} games.`;
+  }
+
+  function toggleSizeGroup(groupKey) {
+    if (activeSizeGroups.has(groupKey)) {
+      activeSizeGroups.delete(groupKey);
+    } else {
+      activeSizeGroups.add(groupKey);
+    }
+
+    updateSizeFilters();
+  }
+
+  sizeItems
+    .on("click", (event, group) => toggleSizeGroup(group.key))
+    .on("keydown", (event, group) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleSizeGroup(group.key);
+      }
+    });
+
+  sizeSlider.addEventListener("input", () => {
+    maxHoursShown = Number(sizeSlider.value);
+    updateSizeFilters();
+  });
+
+  sizeResetButton.addEventListener("click", () => {
+    for (const group of sizeGroups) {
+      activeSizeGroups.add(group.key);
+    }
+
+    maxHoursShown = Math.ceil(maxHours);
+    sizeSlider.value = String(maxHoursShown);
+    updateSizeFilters();
+  });
+
+  updateSizeFilters();
 
   svg.append("text")
     .attr("x", width / 2)
@@ -405,9 +605,15 @@ try {
     );
 
   document.querySelector("#chart").replaceChildren(svg.node());
-  status.textContent = `${games.length} games loaded. Hover over a dot for game details.`;
+
+  status.textContent =
+    `${games.length} games loaded. Hover over a dot for game details.` +
+    (isMsPacman
+      ? " Ms. Pac-Man uses the same releases and visualization."
+      : "");
 } catch (error) {
   console.error(error);
-  status.textContent = "Could not load the chart. Make sure data/video_games.csv is present and open the page through a local web server.";
+  status.textContent =
+    "Could not load the chart. Make sure data/video_games.csv is present and open the page through a local web server.";
   status.classList.add("error");
 }

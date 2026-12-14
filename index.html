@@ -10,20 +10,49 @@
 <body>
   <header class="site-header">
     <nav class="ghost-nav" aria-label="Explore the project">
-        <a class="ghost-link" href="./genres.html">
-            <img src="./images/pacman-red.png" alt="">
-            <span>View Genres 2000–2008</span>
-          </a>
-      <a class="ghost-link" href="./interactions.html?year=2006"><img src="./images/pacman-pink.png" alt=""><span>Games order by length</span></a>
-      <a class="ghost-link" href="./interactions.html?year=2007"><img src="./images/pacman-blue.png" alt=""><span>Ms.Pacman</span></a>
-      <a class="ghost-link" href="./interactions.html?year=2008"><img src="./images/pacman-yellow.png" alt=""><span>Toggle Nostalgia mode?</span></a>
+      <a class="ghost-link" href="./genres.html">
+        <img src="./images/pacman-red.png" alt="">
+        <span>View Genres 2000–2008</span>
+      </a>
+      <a class="ghost-link" href="./top-games.html">
+        <img src="./images/pacman-pink.png" alt="">
+        <span>Top 100 played</span>
+      </a>
+      <a class="ghost-link" href="./index.html?character=ms">
+        <img src="./images/pacman-blue.png" alt="">
+        <span>Ms. Pac-Man view</span>
+      </a>
+      <button class="ghost-link" id="nostalgia-toggle" type="button" aria-pressed="false">
+        <img src="./images/pacman-yellow.png" alt="">
+        <span>Nostalgia mode</span>
+      </button>
     </nav>
   </header>
 
   <main>
-    <h1>Pac-Man Game Lengths, 2005–2008</h1>
-    <p class="intro">Each dot is a game release. Dot area represents median main-story hours. Hover over a dot to see its title, console, year, and story length. Choose a ghost above to explore the releases in more detail.</p>
-    <p id="status" role="status" aria-live="polite">Loading game data and arranging the dots…</p>
+    <h1 id="chart-title">Pac-Man Game Lengths, 2005–2008</h1>
+    <p class="intro">
+      Each dot is a game release. Dot area represents median main-story hours.
+      Hover over a dot to see its title, console, year, and story length.
+      Choose a ghost above to explore the releases in more detail.
+    </p>
+    <p id="status" role="status" aria-live="polite">
+      Loading game data and arranging the dots…
+    </p>
+
+    <section class="size-filter-controls" aria-label="Dot size filters">
+      <label for="max-hours">
+        Maximum game length shown:
+        <output id="max-hours-value" for="max-hours">Loading…</output>
+      </label>
+      <input id="max-hours" type="range" min="1" max="100" step="1" value="100" disabled>
+      <div class="size-filter-actions">
+        <button id="reset-size-filters" type="button" disabled>Reset size filters</button>
+        <span id="size-filter-status" class="size-filter-status" role="status" aria-live="polite"></span>
+      </div>
+      <p>Use the 10-, 30-, and 60-hour circles in the chart legend to hide or restore dot-size groups.</p>
+    </section>
+
     <div id="chart"></div>
   </main>
 
