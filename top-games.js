@@ -7,13 +7,76 @@ const summary = document.querySelector("#longest-summary");
 const count = document.querySelector("#longest-count");
 
 let games = [];
+let shortestFirst = false;
+
+function addStyles() {
+  const style = document.createElement("style");
+
+  style.textContent = `
+    :root {
+      --longest-accent: #00FFFF;
+    }
+
+    body[class*="nostalgia"],
+    body[data-theme="nostalgia"] {
+      --longest-accent: #A855F7;
+    }
+
+    #hours-sort {
+      color: var(--longest-accent);
+      background: transparent;
+      border: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    #hours-sort:hover,
+    #hours-sort:focus-visible {
+      color: var(--longest-accent);
+      text-decoration: underline;
+    }
+  `;
+
+  document.head.append(style);
+}
+
+function addHoursSortButton() {
+  const table = tableBody.closest("table");
+  const hoursHeader =
+    table?.querySelector("thead th:nth-child(3)") ??
+    table?.querySelector("th:nth-child(3)");
+
+  if (!hoursHeader) {
+    console.error("Could not find the Main story hours table header.");
+    return null;
+  }
+
+  const button = document.createElement("button");
+  button.id = "hours-sort";
+  button.type = "button";
+  button.addEventListener("click", () => {
+    shortestFirst = !shortestFirst;
+    render();
+  });
+
+  hoursHeader.replaceChildren(button);
+  return button;
+}
+
+const hoursSortButton = addHoursSortButton();
 
 function render() {
   const selectedYear = yearFilter.value;
 
-  const filtered = games.filter((game) =>
-    selectedYear === "all" || String(game.year) === selectedYear
-  );
+  const filtered = games
+    .filter((game) =>
+      selectedYear === "all" || String(game.year) === selectedYear
+    )
+    .sort((a, b) =>
+      shortestFirst
+        ? d3.ascending(a.hours, b.hours) || d3.ascending(a.title, b.title)
+        : d3.descending(a.hours, b.hours) || d3.ascending(a.title, b.title)
+    );
 
   tableBody.replaceChildren(
     ...filtered.map((game) => {
@@ -34,11 +97,12 @@ function render() {
     })
   );
 
-  count.textContent =
-    `Showing ${filtered.length.toLocaleString()} games`;
+  count.textContent = `Showing ${filtered.length.toLocaleString()} games`;
 
   if (filtered.length) {
-    const longest = filtered[0];
+    const longest = filtered.reduce((best, game) =>
+      game.hours > best.hours ? game : best
+    );
 
     summary.textContent = selectedYear === "all"
       ? `Longest overall: ${longest.title} (${longest.year}), ${longest.hours.toFixed(1)} hours.`
@@ -56,15 +120,29 @@ function render() {
     row.append(cell);
     tableBody.append(row);
   }
+
+  if (hoursSortButton) {
+    hoursSortButton.textContent = shortestFirst
+      ? "Main story hours ↑"
+      : "Main story hours ↓";
+
+    hoursSortButton.setAttribute(
+      "aria-label",
+      shortestFirst
+        ? "Sorted shortest to longest; click to sort longest to shortest"
+        : "Sorted longest to shortest; click to sort shortest to longest"
+    );
+  }
 }
 
-try {
-  const [hltbRows, videoRows] = await Promise.all([
-    d3.csv(new URL("./data/hltb_dataset.csv", import.meta.url)),
-    d3.csv(new URL("./data/video_games.csv", import.meta.url))
-  ]);
+addStyles();
 
-  const hltbGames = hltbRows
+try {
+  const hltbRows = await d3.csv(
+    new URL("./data/hltb_dataset.csv", import.meta.url)
+  );
+
+  games = hltbRows
     .filter((row) => row.type === "game")
     .map((row) => ({
       title: row.name || "Untitled",
@@ -74,37 +152,18 @@ try {
     }))
     .filter((game) =>
       game.year >= 2000 &&
-      game.year <= 2004 &&
-      Number.isFinite(game.hours) &&
-      game.hours > 0
-    );
-
-  const corgisGames = videoRows
-    .map((row) => ({
-      title: row.Title || "Untitled",
-      year: Number(row["Release.Year"]),
-      hours: Number(row["Length.Main Story.Median"]),
-      source: "CORGIS Video Games"
-    }))
-    .filter((game) =>
-      game.year >= 2005 &&
       game.year <= 2008 &&
       Number.isFinite(game.hours) &&
       game.hours > 0
     );
 
-  games = [...hltbGames, ...corgisGames].sort((a, b) =>
-    d3.descending(a.hours, b.hours) ||
-    d3.ascending(a.year, b.year) ||
-    d3.ascending(a.title, b.title)
-  );
-
   yearFilter.addEventListener("change", render);
+
   render();
-  status.textContent = "Game data loaded.";
+  status.textContent = "HowLongToBeat data loaded.";
 } catch (error) {
   console.error(error);
   status.textContent =
-    "Could not load the datasets. Check data/hltb_dataset.csv and data/video_games.csv, then open the site through a local web server.";
+    "Could not load the HowLongToBeat dataset. Check data/hltb_dataset.csv, then open the site through a local web server.";
   status.classList.add("error");
 }

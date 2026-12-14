@@ -1,21 +1,42 @@
-import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
+(async () => {
+  const d3 = await import("https://cdn.jsdelivr.net/npm/d3@7/+esm");
 
-const status = document.querySelector("#status");
-const chartContainer = document.querySelector("#genre-chart");
-const years = d3.range(2000, 2009);
-const numberOfGenres = 8;
+  const rows = await FileAttachment("video_games.csv").csv({
+    typed: true
+  });
 
-try {
-  const rows = await d3.csv(
-    new URL("./data/hltb_dataset.csv", import.meta.url)
-  );
+  const years = [2005, 2006, 2007, 2008];
 
+  const genres = [
+    "Action",
+    "Sports",
+    "Strategy",
+    "Role-Playing (RPG)",
+    "Racing / Driving",
+    "Simulation",
+    "Adventure",
+    "Educational"
+  ];
+
+  const genreColors = new Map([
+    ["Action", "#f87171"],
+    ["Sports", "#fb923c"],
+    ["Strategy", "#facc15"],
+    ["Role-Playing (RPG)", "#4ade80"],
+    ["Racing / Driving", "#2dd4bf"],
+    ["Simulation", "#60a5fa"],
+    ["Adventure", "#a78bfa"],
+    ["Educational", "#f472b6"]
+  ]);
+
+  // Load the same game releases used in the Pac-Man visualization.
   const games = rows
     .map((row) => ({
-      title: row.name || "Untitled",
-      year: Number(row.release_year),
-      hours: Number(row.main_story),
-      genres: String(row.genres || "")
+      title: row.Title,
+      console: row["Release.Console"],
+      year: Number(row["Release.Year"]),
+      hours: Number(row["Length.Main Story.Average"]),
+      genres: String(row["Metadata.Genres"] || "")
         .split(",")
         .map((genre) => genre.trim())
         .filter(Boolean)
@@ -26,23 +47,12 @@ try {
       game.hours > 0
     );
 
-  // Count each genre tag once per game.
-  const genreCounts = d3.rollup(
-    games.flatMap((game) => [...new Set(game.genres)]),
-    (values) => values.length,
-    (genre) => genre
-  );
-
-  // Choose the eight most common tags that have story-duration data.
-  const topGenres = [...genreCounts]
-    .sort((a, b) =>
-      d3.descending(a[1], b[1]) || d3.ascending(a[0], b[0])
-    )
-    .slice(0, numberOfGenres)
-    .map(([name]) => name);
-
+  // Calculate the overall average for each year.
+  // Each game release is counted once.
   const overall = years.map((year) => {
-    const matchingGames = games.filter((game) => game.year === year);
+    const matchingGames = games.filter(
+      (game) => game.year === year
+    );
 
     return {
       year,
@@ -51,11 +61,16 @@ try {
     };
   });
 
-  const series = topGenres.map((genre) => ({
+  // Calculate one average per year for each genre.
+  const genreSeries = genres.map((genre) => ({
     name: genre,
+    color: genreColors.get(genre),
+
     values: years.map((year) => {
       const matchingGames = games.filter(
-        (game) => game.year === year && game.genres.includes(genre)
+        (game) =>
+          game.year === year &&
+          game.genres.includes(genre)
       );
 
       return {
@@ -66,42 +81,64 @@ try {
     })
   }));
 
-  const allValues = [...overall, ...series.flatMap((item) => item.values)]
-    .filter((value) => Number.isFinite(value.average));
+  // Determine one shared y-axis maximum for all eight charts.
+  const allValues = [
+    ...overall,
+    ...genreSeries.flatMap((series) => series.values)
+  ].filter((value) => Number.isFinite(value.average));
 
-  const maxAverage = d3.max(allValues, (value) => value.average) || 1;
+  const maxAverage = d3.max(
+    allValues,
+    (value) => value.average
+  ) || 1;
 
   const columns = 2;
+  const rowsOfCharts = 4;
+
   const panelWidth = 530;
   const panelHeight = 250;
-  const gapX = 36;
-  const gapY = 26;
-  const outerLeft = 78;
-  const outerTop = 142;
-  const rowsOfCharts = Math.ceil(series.length / columns);
 
-  const width = outerLeft + columns * panelWidth + gapX + 36;
+  const gapX = 40;
+  const gapY = 30;
+
+  const outerLeft = 80;
+  const outerTop = 155;
+
+  const width =
+    outerLeft +
+    columns * panelWidth +
+    (columns - 1) * gapX +
+    60;
+
   const height =
     outerTop +
     rowsOfCharts * panelHeight +
     (rowsOfCharts - 1) * gapY +
-    102;
+    120;
 
-  const margin = { top: 42, right: 24, bottom: 42, left: 58 };
-  const plotWidth = panelWidth - margin.left - margin.right;
-  const plotHeight = panelHeight - margin.top - margin.bottom;
+  const margin = {
+    top: 40,
+    right: 25,
+    bottom: 45,
+    left: 55
+  };
+
+  const plotWidth =
+    panelWidth - margin.left - margin.right;
+
+  const plotHeight =
+    panelHeight - margin.top - margin.bottom;
 
   const x = d3.scaleLinear()
     .domain(d3.extent(years))
     .range([0, plotWidth]);
 
   const y = d3.scaleLinear()
-    .domain([0, maxAverage * 1.08])
+    .domain([0, maxAverage * 1.1])
     .nice()
     .range([plotHeight, 0]);
 
-  const color = d3.scaleOrdinal(topGenres, d3.schemeTableau10);
-
+  // Break the line if a genre has no usable data for a year.
   const line = d3.line()
     .defined((value) => Number.isFinite(value.average))
     .x((value) => x(value.year))
@@ -114,143 +151,196 @@ try {
     .attr("role", "img")
     .attr(
       "aria-label",
-      `Small charts of main-story duration for the eight most common game genre tags from ${years[0]} to ${years.at(-1)}`
+      "Eight small charts comparing average video game main-story duration by genre with the overall yearly average from 2005 to 2008"
     )
-    .style("background", "#000000")
+    .style("background", "#111827")
     .style("font-family", "Arial, sans-serif");
 
+  // Main title.
   svg.append("text")
     .attr("x", width / 2)
-    .attr("y", 42)
+    .attr("y", 45)
     .attr("text-anchor", "middle")
     .attr("fill", "white")
-    .attr("font-size", 29)
+    .attr("font-size", 30)
     .attr("font-weight", "bold")
-    .text("How Did Game Lengths Change by Genre?");
+    .text("How Did Game Story Length Change by Genre?");
 
   svg.append("text")
     .attr("x", width / 2)
-    .attr("y", 70)
+    .attr("y", 73)
     .attr("text-anchor", "middle")
     .attr("fill", "#d1d5db")
     .attr("font-size", 15)
-    .text("Average main-story duration by release year, 2000–2008");
+    .text(
+      "Average of game-level median main-story durations, 2005–2008"
+    );
 
+  // Legend.
   const legend = svg.append("g")
-    .attr("transform", `translate(${width / 2 - 142}, 104)`);
+    .attr("transform", `translate(${width / 2 - 230}, 105)`);
 
   legend.append("line")
     .attr("x1", 0)
-    .attr("x2", 34)
+    .attr("x2", 35)
     .attr("y1", 0)
     .attr("y2", 0)
     .attr("stroke", "#60a5fa")
     .attr("stroke-width", 3);
 
   legend.append("text")
-    .attr("x", 43)
+    .attr("x", 45)
     .attr("y", 5)
     .attr("fill", "white")
     .attr("font-size", 14)
     .text("Genre average");
 
   legend.append("line")
-    .attr("x1", 195)
-    .attr("x2", 229)
+    .attr("x1", 205)
+    .attr("x2", 240)
     .attr("y1", 0)
     .attr("y2", 0)
     .attr("stroke", "white")
-    .attr("stroke-width", 4)
-    .attr("stroke-dasharray", "7,5");
+    .attr("stroke-width", 5)
+    .attr("stroke-dasharray", "8,5");
 
   legend.append("text")
-    .attr("x", 238)
+    .attr("x", 250)
     .attr("y", 5)
     .attr("fill", "white")
     .attr("font-size", 14)
-    .text("All games");
+    .text("Overall yearly average");
 
-  series.forEach((item, index) => {
-    const panelX = outerLeft + (index % columns) * (panelWidth + gapX);
+  // Create a panel for every genre.
+  genreSeries.forEach((series, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+
+    const panelX =
+      outerLeft + column * (panelWidth + gapX);
+
     const panelY =
-      outerTop + Math.floor(index / columns) * (panelHeight + gapY);
+      outerTop + row * (panelHeight + gapY);
 
     const panel = svg.append("g")
       .attr("transform", `translate(${panelX}, ${panelY})`);
 
+    // Panel background.
     panel.append("rect")
       .attr("width", panelWidth)
       .attr("height", panelHeight)
-      .attr("rx", 9)
-      .attr("fill", "#111318")
-      .attr("stroke", "#292d36");
+      .attr("rx", 8)
+      .attr("fill", "#1f2937");
 
+    // Genre title.
     panel.append("text")
       .attr("x", 18)
-      .attr("y", 27)
-      .attr("fill", color(item.name))
-      .attr("font-size", 18)
+      .attr("y", 26)
+      .attr("fill", series.color)
+      .attr("font-size", 19)
       .attr("font-weight", "bold")
-      .text(item.name);
+      .text(series.name);
 
-    const plot = panel.append("g")
+    const chart = panel.append("g")
       .attr("transform", `translate(${margin.left}, ${margin.top})`);
 
-    plot.append("g")
-      .call(d3.axisLeft(y).ticks(4).tickSize(-plotWidth).tickFormat(""))
+    // Horizontal grid lines.
+    chart.append("g")
+      .call(
+        d3.axisLeft(y)
+          .ticks(4)
+          .tickSize(-plotWidth)
+          .tickFormat("")
+      )
       .call((group) => group.select(".domain").remove())
       .call((group) =>
-        group.selectAll(".tick line").attr("stroke", "#343842")
+        group.selectAll(".tick line")
+          .attr("stroke", "#4b5563")
+          .attr("stroke-opacity", 0.65)
       );
 
-    // Dashed line shows the average for all qualifying games.
-    plot.append("path")
+    // Thick overall yearly average.
+    chart.append("path")
       .datum(overall)
       .attr("fill", "none")
-      .attr("stroke", "#f9fafb")
-      .attr("stroke-width", 3)
-      .attr("stroke-dasharray", "7,5")
+      .attr("stroke", "white")
+      .attr("stroke-width", 5)
+      .attr("stroke-dasharray", "9,6")
+      .attr("stroke-linecap", "round")
+      .attr("stroke-linejoin", "round")
+      .attr("opacity", 0.9)
       .attr("d", line);
 
-    // Colored line shows the average for this genre.
-    plot.append("path")
-      .datum(item.values)
+    // Genre average.
+    chart.append("path")
+      .datum(series.values)
       .attr("fill", "none")
-      .attr("stroke", color(item.name))
+      .attr("stroke", series.color)
       .attr("stroke-width", 3)
       .attr("stroke-linecap", "round")
       .attr("stroke-linejoin", "round")
       .attr("d", line);
 
-    plot.selectAll(`.genre-point-${index}`)
-      .data(item.values.filter((value) => Number.isFinite(value.average)))
+    // Overall points with hover information.
+    chart.append("g")
+      .selectAll("circle")
+      .data(
+        overall.filter(
+          (value) => Number.isFinite(value.average)
+        )
+      )
+      .join("circle")
+      .attr("cx", (value) => x(value.year))
+      .attr("cy", (value) => y(value.average))
+      .attr("r", 4)
+      .attr("fill", "white")
+      .append("title")
+      .text((value) =>
+        `Overall — ${value.year}\n` +
+        `Average: ${value.average.toFixed(2)} hours\n` +
+        `Game releases: ${value.count}`
+      );
+
+    // Genre points with hover information.
+    chart.append("g")
+      .selectAll("circle")
+      .data(
+        series.values.filter(
+          (value) => Number.isFinite(value.average)
+        )
+      )
       .join("circle")
       .attr("cx", (value) => x(value.year))
       .attr("cy", (value) => y(value.average))
       .attr("r", 5)
-      .attr("fill", color(item.name))
+      .attr("fill", series.color)
+      .attr("stroke", "#1f2937")
+      .attr("stroke-width", 1.5)
       .append("title")
       .text((value) =>
-        `${item.name}, ${value.year}\n` +
-        `Average: ${value.average.toFixed(1)} hours\n` +
-        `Games: ${value.count}`
+        `${series.name} — ${value.year}\n` +
+        `Average: ${value.average.toFixed(2)} hours\n` +
+        `Game releases: ${value.count}`
       );
 
-    plot.selectAll(`.overall-point-${index}`)
-      .data(overall.filter((value) => Number.isFinite(value.average)))
-      .join("circle")
-      .attr("cx", (value) => x(value.year))
-      .attr("cy", (value) => y(value.average))
-      .attr("r", 3.5)
-      .attr("fill", "#ffffff")
-      .append("title")
-      .text((value) =>
-        `All games, ${value.year}\n` +
-        `Average: ${value.average.toFixed(1)} hours\n` +
-        `Games: ${value.count}`
-      );
+    // Label sample sizes beneath genre points.
+    chart.append("g")
+      .selectAll("text")
+      .data(
+        series.values.filter(
+          (value) => Number.isFinite(value.average)
+        )
+      )
+      .join("text")
+      .attr("x", (value) => x(value.year))
+      .attr("y", (value) => y(value.average) - 10)
+      .attr("text-anchor", "middle")
+      .attr("fill", series.color)
+      .attr("font-size", 10)
+      .text((value) => `n=${value.count}`);
 
-    plot.append("g")
+    // X-axis.
+    chart.append("g")
       .attr("transform", `translate(0, ${plotHeight})`)
       .call(
         d3.axisBottom(x)
@@ -260,52 +350,70 @@ try {
       )
       .call((group) =>
         group.selectAll("text")
-          .attr("fill", "#e5e7eb")
-          .attr("font-size", 10)
+          .attr("fill", "white")
+          .attr("font-size", 11)
       )
       .call((group) =>
-        group.selectAll("path, line").attr("stroke", "#9ca3af")
+        group.selectAll("path, line")
+          .attr("stroke", "#9ca3af")
       );
 
-    plot.append("g")
-      .call(d3.axisLeft(y).ticks(4).tickSizeOuter(0))
-      .call((group) =>
-        group.selectAll("text")
-          .attr("fill", "#e5e7eb")
-          .attr("font-size", 10)
+    // Y-axis.
+    chart.append("g")
+      .call(
+        d3.axisLeft(y)
+          .ticks(4)
+          .tickSizeOuter(0)
       )
       .call((group) =>
-        group.selectAll("path, line").attr("stroke", "#9ca3af")
+        group.selectAll("text")
+          .attr("fill", "white")
+          .attr("font-size", 11)
+      )
+      .call((group) =>
+        group.selectAll("path, line")
+          .attr("stroke", "#9ca3af")
       );
   });
+
+  // Shared labels and notes.
+  svg.append("text")
+    .attr("x", width / 2)
+    .attr("y", height - 78)
+    .attr("text-anchor", "middle")
+    .attr("fill", "white")
+    .attr("font-size", 15)
+    .text("Release year");
 
   svg.append("text")
     .attr(
       "transform",
-      `translate(24, ${outerTop + rowsOfCharts * panelHeight / 2 + (rowsOfCharts - 1) * gapY / 2}) rotate(-90)`
+      `translate(25, ${outerTop + (rowsOfCharts * panelHeight + 3 * gapY) / 2}) rotate(-90)`
     )
     .attr("text-anchor", "middle")
     .attr("fill", "white")
-    .attr("font-size", 14)
-    .text("Average main-story hours");
+    .attr("font-size", 15)
+    .text("Average main-story duration (hours)");
 
   svg.append("text")
     .attr("x", width / 2)
-    .attr("y", height - 42)
+    .attr("y", height - 48)
+    .attr("text-anchor", "middle")
+    .attr("fill", "#d1d5db")
+    .attr("font-size", 12)
+    .text(
+      "n = number of game releases contributing to each genre average."
+    );
+
+  svg.append("text")
+    .attr("x", width / 2)
+    .attr("y", height - 27)
     .attr("text-anchor", "middle")
     .attr("fill", "#9ca3af")
     .attr("font-size", 12)
     .text(
-      "Top 8 genre tags are selected by frequency among games with a recorded main-story duration."
+      "Games can belong to multiple genres. Releases without a positive story time are excluded."
     );
 
-  chartContainer.replaceChildren(svg.node());
-  status.textContent =
-    `${games.length.toLocaleString()} games loaded. ` +
-    `Showing the ${series.length} most common genre tags.`;
-} catch (error) {
-  console.error(error);
-  status.textContent =
-    "Could not load genre data. Check that data/hltb_2000_2008.csv is present and open the site through a local web server.";
-  status.classList.add("error");
-}
+  return svg.node();
+})()

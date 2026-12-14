@@ -400,3 +400,102 @@
       width: auto;
     }
   }
+  .study-results {
+    display: grid;
+    gap: 20px;
+    margin: 28px 0 40px;
+  }
+  
+  .study-results > h2 {
+    margin: 0;
+    text-align: center;
+  }
+  
+  .study-results-intro {
+    margin: -10px auto 0;
+    max-width: 760px;
+    color: #cbd5e1;
+    line-height: 1.5;
+    text-align: center;
+  }
+  
+  .survey-chart-card {
+    min-width: 0;
+    padding: 18px;
+    background: #111318;
+    border: 1px solid #282b33;
+    border-radius: 12px;
+  }
+  
+  .survey-chart-card h3 {
+    margin: 0 0 6px;
+    color: #facc15;
+    text-align: center;
+  }
+  
+  .survey-chart-note,
+  .survey-chart-footnote {
+    margin: 0 0 12px;
+    color: #cbd5e1;
+    font-size: .9rem;
+    line-height: 1.5;
+    text-align: center;
+  }
+  
+  .survey-chart-footnote {
+    margin: 10px 0 0;
+    color: #9ca3af;
+    font-size: .82rem;
+  }
+  
+  .survey-chart-wrap {
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  
+  .survey-chart-wrap:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: 3px;
+  }
+  
+  .survey-chart {
+    display: block;
+    width: 100%;
+    min-width: 760px;
+    height: auto;
+    font-family: Arial, sans-serif;
+  }
+  
+  .survey-chart .chart-grid line {
+    stroke: #343842;
+    stroke-width: 1;
+  }
+  
+  .survey-chart .chart-labels text {
+    fill: #cbd5e1;
+    font-size: 14px;
+  }
+  
+  .survey-chart .chart-labels .axis-title {
+    fill: #f9fafb;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  
+  .survey-chart .chart-dots circle {
+    fill: #facc15;
+    stroke: #050608;
+    stroke-width: 3px;
+    cursor: help;
+  }
+  
+  .survey-chart .chart-dots circle:hover,
+  .survey-chart .chart-dots circle:focus-visible {
+    fill: #fb923c;
+    stroke: #f9fafb;
+    outline: none;
+  }
+  .survey-chart .chart-bars rect {
+    fill: #facc15;
+  }

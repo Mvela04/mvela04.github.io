@@ -1,571 +1,283 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 
+const FIRST_YEAR = 2000;
+const LAST_YEAR = 2008;
+const PAGE_SIZE = 25;
+const DATA_URL = "./data/hltb_dataset.csv";
+
+const genreFilter = document.querySelector("#genre-filter");
+const yearFilter = document.querySelector("#year-filter");
+const searchInput = document.querySelector("#search-input");
+const chartContainer = document.querySelector("#chart");
+const chartLegend = document.querySelector("#chart-legend");
+const chartAlt = document.querySelector("#chart-alt");
+const scopeNote = document.querySelector("#scope-note");
+const selectedYearLabel = document.querySelector("#selected-year-label");
+const tableSummary = document.querySelector("#table-summary");
+const gamesBody = document.querySelector("#games-body");
+const pageStatus = document.querySelector("#page-status");
+const pageNumber = document.querySelector("#page-number");
+const previousButton = document.querySelector("#previous-page");
+const nextButton = document.querySelector("#next-page");
 const status = document.querySelector("#status");
-const nostalgiaButton = document.querySelector("#nostalgia-toggle");
-const isMsPacman = true;
-const startInNostalgiaMode = new URLSearchParams(location.search).get("nostalgia") === "1";
 
-try {
-  const rows = await d3.csv(new URL("hltb_dataset.csv", import.meta.url));
+let qualifyingGames = [];
+let selectedYear = FIRST_YEAR;
+let currentPage = 1;
+let sortKey = "name";
+let sortDirection = 1;
 
-  const years = [
-    { year: 2000, color: "#FF0000" },
-    { year: 2001, color: "#FFB8FF" },
-    { year: 2002, color: "#00FFFF" },
-    { year: 2003, color: "#FFB852" },
-    { year: 2004, color: "#A78BFA" }
-  ];
+const years = d3.range(FIRST_YEAR, LAST_YEAR + 1);
+const formatHours = d3.format(".1f");
+const formatCount = d3.format(",d");
 
-  const yearIndex = new Map(years.map((item, index) => [item.year, index]));
-  const originalColors = new Map(years.map((item) => [item.year, item.color]));
-  const nostalgiaColors = new Map([
-    [2000, "#7F7F7F"],
-    [2001, "#634194"],
-    [2002, "#FFFD61"],
-    [2003, "#ED8433"],
-    [2004, "#4F9D69"]
-  ]);
-  const colors = new Map(originalColors);
-  const yearOffsets = new Map([
-    [2000, -28],
-    [2001, -42],
-    [2002, 18],
-    [2003, -12],
-    [2004, 20]
-  ]);
+function normalize(value) {
+  return String(value ?? "").trim().toLocaleLowerCase();
+}
 
-  const games = rows
-    .map((row) => ({
-      id: row.id,
-      title: row.name,
-      console: row.platform,
-      year: Number(row.release_year),
-      hours: Number(row.main_story_hours)
-    }))
-    .filter((game) =>
-      colors.has(game.year) &&
-      Number.isFinite(game.hours) &&
-      game.hours > 0
+function getSelectedGenre() {
+  return genreFilter.value || "All genres";
+}
+
+function getYearStats(genre) {
+  return years.map((year) => {
+    const rows = qualifyingGames.filter((game) =>
+      game.year === year && (genre === "All genres" || game.genres.includes(genre))
     );
-
-  document.querySelector("#chart-title").textContent =
-    "Ms. Pac-Man Game Lengths, 2000–2004";
-
-  const width = 1000;
-  const height = 850;
-  const centerX = 520;
-  const centerY = 415;
-  const pacmanRadius = 320;
-  const mouthAngle = Math.PI / 5;
-
-  const top = centerY - pacmanRadius;
-  const bottom = centerY + pacmanRadius;
-  const layerHeight = (bottom - top) / years.length;
-  const maxHours = d3.max(games, (game) => game.hours) || 1;
-
-  const radiusScale = d3.scaleSqrt()
-    .domain([0, 60])
-    .range([0, 15])
-    .clamp(true);
-
-  function horizontalBounds(y, padding) {
-    const dy = y - centerY;
-    const safeRadius = pacmanRadius - padding;
-    const circleWidth = Math.sqrt(
-      Math.max(0, safeRadius * safeRadius - dy * dy)
-    );
-
-    const left = centerX - circleWidth;
-    const circleRight = centerX + circleWidth;
-    const mouthRight =
-      centerX +
-      Math.abs(dy) / Math.tan(mouthAngle) -
-      padding / Math.sin(mouthAngle);
-
     return {
-      left,
-      right: Math.max(left, Math.min(circleRight, mouthRight))
-    };
-  }
-
-  function randomPointInLayer(layer, radius) {
-    const padding = radius + 1;
-    const layerTop = top + layer * layerHeight;
-    const layerBottom = layerTop + layerHeight;
-    const minY = layerTop + padding;
-    const maxY = layerBottom - padding;
-    const y = minY + Math.random() * (maxY - minY);
-    const bounds = horizontalBounds(y, padding);
-
-    return {
-      x: bounds.left + Math.random() * (bounds.right - bounds.left),
-      y
-    };
-  }
-
-  const nodes = games.map((game) => {
-    const layer = yearIndex.get(game.year);
-    const radius = radiusScale(game.hours);
-    const point = randomPointInLayer(layer, radius);
-
-    return {
-      ...game,
-      layer,
-      radius,
-      x: point.x,
-      y: point.y
+      year,
+      count: rows.length,
+      average: rows.length ? d3.mean(rows, (game) => game.mainStory) : null
     };
   });
+}
 
-  // Use the same 5 px edge-to-edge spacing target for every pair of dots.
-  function forceSameYear() {
-    let simulationNodes = [];
-    let nearestByNode = new WeakMap();
-    let ticks = 0;
+function setSelectedYear(year) {
+  selectedYear = Number(year);
+  yearFilter.value = String(selectedYear);
+  currentPage = 1;
+  renderChart();
+  renderTable();
+}
 
-    function force() {
-      ticks += 1;
+function renderChart() {
+  const width = Math.max(300, Math.floor(chartContainer.getBoundingClientRect().width));
+  const height = width < 520 ? 250 : 310;
+  const margin = { top: 27, right: 18, bottom: 48, left: 66 };
+  const innerWidth = width - margin.left - margin.right;
+  const innerHeight = height - margin.top - margin.bottom;
+  const data = getYearStats(getSelectedGenre());
+  const maxAverage = d3.max(data, (d) => d.average) || 1;
+  const x = d3.scaleLinear().domain([FIRST_YEAR, LAST_YEAR]).range([0, innerWidth]);
+  const y = d3.scaleLinear().domain([0, maxAverage * 1.14]).nice().range([innerHeight, 0]);
 
-      // Refresh nearest neighbors every fourth tick to reduce repeated searches.
-      if (ticks % 4 === 1) {
-        const trees = new Map(
-          years.map(({ year }) => [
-            year,
-            d3.quadtree(
-              simulationNodes.filter((node) => node.year === year),
-              (node) => node.x,
-              (node) => node.y
-            )
-          ])
-        );
-
-        nearestByNode = new WeakMap();
-
-        for (const node of simulationNodes) {
-          const tree = trees.get(node.year);
-          let nearest = null;
-          let nearestDistanceSquared = Infinity;
-          const searchRadius = 200;
-          const searchRadiusSquared = searchRadius * searchRadius;
-
-          tree.visit((quad, x0, y0, x1, y1) => {
-            const dx = Math.max(0, x0 - node.x, node.x - x1);
-            const dy = Math.max(0, y0 - node.y, node.y - y1);
-
-            if (dx * dx + dy * dy > searchRadiusSquared) return true;
-
-            if (!quad.length) {
-              let leaf = quad;
-
-              do {
-                const other = leaf.data;
-
-                if (other !== node) {
-                  const otherDx = other.x - node.x;
-                  const otherDy = other.y - node.y;
-                  const distanceSquared =
-                    otherDx * otherDx + otherDy * otherDy;
-
-                  if (distanceSquared < nearestDistanceSquared) {
-                    nearest = other;
-                    nearestDistanceSquared = distanceSquared;
-                  }
-                }
-
-                leaf = leaf.next;
-              } while (leaf);
-            }
-
-            return false;
-          });
-
-          nearestByNode.set(node, nearest);
-        }
-      }
-
-      for (const node of simulationNodes) {
-        const nearest = nearestByNode.get(node);
-        if (!nearest) continue;
-
-        const dx = nearest.x - node.x;
-        const dy = nearest.y - node.y;
-        const distanceSquared = dx * dx + dy * dy;
-
-        // Center-to-center distance = both radii + the shared 5 px gap.
-        const preferredDistance = node.radius + nearest.radius + 6;
-
-        if (distanceSquared <= preferredDistance * preferredDistance) continue;
-
-        const distance = Math.sqrt(distanceSquared);
-        const pull = Math.min((distance - preferredDistance) * 0.5, 1);
-        node.vx += (dx / distance) * pull;
-        node.vy += (dy / distance) * pull;
-      }
-    }
-
-    force.initialize = (nodes) => {
-      simulationNodes = nodes;
-    };
-
-    return force;
-  }
-
-  function constrainNodes() {
-    for (const node of nodes) {
-      const padding = node.radius + 2;
-      const maxDy = pacmanRadius - padding;
-
-      node.y = Math.max(
-        centerY - maxDy,
-        Math.min(centerY + maxDy, node.y)
-      );
-
-      const bounds = horizontalBounds(node.y, padding);
-      node.x = Math.max(bounds.left, Math.min(bounds.right, node.x));
-    }
-  }
-
-  const simulation = d3.forceSimulation(nodes)
-    .force(
-      "spread",
-      d3.forceManyBody()
-        .strength(-1.2)
-        .distanceMax(120)
-    )
-    .force(
-      "collision",
-      d3.forceCollide((node) => node.radius + 3)
-        .strength(1)
-        .iterations(12)
-    )
-    .force("sameYear", forceSameYear())
-    .force(
-      "centerX",
-      d3.forceX((node) =>
-        centerX
-      ).strength(0.015)
-    )
-    .force(
-      "centerY",
-      d3.forceY((node) => {
-        const layerCenter = top + (node.layer + 0.5) * layerHeight;
-        return layerCenter + yearOffsets.get(node.year);
-      }).strength(0.1)
-    )
-    .stop();
-
-  while (simulation.alpha() > 0.002) {
-    simulation.tick();
-    constrainNodes();
-  }
-
-  const svg = d3.create("svg")
+  const svg = d3.select(chartContainer).selectAll("svg").data([null]).join("svg")
     .attr("viewBox", `0 0 ${width} ${height}`)
-    .attr("width", width)
-    .attr("height", height)
     .attr("role", "img")
-    .attr(
-      "aria-label",
-      "Ms. Pac-Man-shaped visualization of game main-story lengths, grouped by release year from 2000 to 2004"
-    )
-    .style("background", "#000000")
-    .style("font-family", "Arial, sans-serif");
+    .attr("aria-labelledby", "chart-svg-title chart-svg-desc");
+  svg.selectAll("*").remove();
+  svg.append("title").attr("id", "chart-svg-title")
+    .text(`Average HowLongToBeat main-story duration by year for ${getSelectedGenre()}`);
+  svg.append("desc").attr("id", "chart-svg-desc")
+    .text("Average positive main-story hours by release year from 2000 through 2008. Each point label shows the number of title records included in that average.");
 
-  svg.append("text")
-    .attr("x", width / 2)
-    .attr("y", 38)
-    .attr("text-anchor", "middle")
-    .attr("fill", "white")
-    .attr("font-size", 28)
-    .attr("font-weight", "bold")
-    .text("Ms. Pac-Man: Game Lengths, 2000–2004");
+  const plot = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+  plot.append("g").attr("class", "grid")
+    .call(d3.axisLeft(y).ticks(5).tickSize(-innerWidth).tickFormat(""));
+  plot.append("g").attr("class", "axis")
+    .call(d3.axisLeft(y).ticks(5).tickFormat((value) => `${value}h`));
+  plot.append("g").attr("class", "axis")
+    .attr("transform", `translate(0,${innerHeight})`)
+    .call(d3.axisBottom(x).tickValues(years).tickFormat(d3.format("d")).tickSizeOuter(0));
+  plot.append("text").attr("class", "axis-label")
+    .attr("transform", "rotate(-90)").attr("x", -innerHeight / 2).attr("y", -48)
+    .attr("text-anchor", "middle").text("Average main story (hours)");
 
-  svg.append("text")
-    .attr("x", width / 2)
-    .attr("y", 64)
-    .attr("text-anchor", "middle")
-    .attr("fill", "#cbd5e1")
-    .attr("font-size", 15)
-    .text("Each dot is a game release. Dot area represents estimated main-story hours; sizes cap at 60 hours.");
+  const line = d3.line().defined((d) => d.average !== null)
+    .x((d) => x(d.year)).y((d) => y(d.average));
+  plot.append("path").datum(data).attr("class", "avg-line").attr("d", line);
 
-  const mouthDirection = isMsPacman ? -1 : 1;
-  const upperMouthX =
-    centerX + mouthDirection * pacmanRadius * Math.cos(-mouthAngle);
-  const upperMouthY = centerY + pacmanRadius * Math.sin(-mouthAngle);
-  const lowerMouthX =
-    centerX + mouthDirection * pacmanRadius * Math.cos(mouthAngle);
-  const lowerMouthY = centerY + pacmanRadius * Math.sin(mouthAngle);
-
-  const pacmanPath = `
-    M ${centerX} ${centerY}
-    L ${upperMouthX} ${upperMouthY}
-    A ${pacmanRadius} ${pacmanRadius} 0 1 ${isMsPacman ? 1 : 0} ${lowerMouthX} ${lowerMouthY}
-    Z
-  `;
-
-  svg.append("defs")
-    .append("clipPath")
-    .attr("id", "pacman-clip")
-    .append("path")
-    .attr("d", pacmanPath);
-
-  svg.append("path")
-    .attr("class", "pacman-outline")
-    .attr("d", pacmanPath)
-    .attr("fill", "#000000")
-    .attr("stroke", "#facc15")
-    .attr("stroke-width", 4);
-
-  const inside = svg.append("g")
-    .attr("clip-path", "url(#pacman-clip)");
-
-  inside.selectAll(".layer-line")
-    .data([1, 2, 3])
-    .join("line")
-    .attr("x1", centerX - pacmanRadius)
-    .attr("x2", centerX + pacmanRadius)
-    .attr("y1", (d) => top + d * layerHeight)
-    .attr("y2", (d) => top + d * layerHeight)
-    .attr("stroke", "white")
-    .attr("stroke-width", 1)
-    .attr("stroke-opacity", 0.09)
-    .attr("stroke-dasharray", "3,8");
-
-  const dotSelection = inside.append("g")
-    .selectAll("circle")
-    .data(nodes)
-    .join("circle")
-    .attr("class", "game-dot")
-    .attr("cx", (game) => 2 * centerX - game.x)
-    .attr("cy", (game) => game.y)
-    .attr("r", (game) => game.radius)
-    .attr("fill", (game) => colors.get(game.year))
-    .attr("fill-opacity", 0.95);
-
-  dotSelection.append("title")
-    .text((game) =>
-      `${game.title}\n` +
-      `Platform: ${game.console || "Not listed"}\n` +
-      `Year: ${game.year}\n` +
-      `Main story: ${game.hours.toFixed(1)} hours\n` +
-      "Click a duration checkpoint in the legend to hide/show its group."
-    );
-
-  const counts = d3.rollup(
-    games,
-    (group) => group.length,
-    (game) => game.year
-  );
-
-  const labels = svg.append("g")
-    .selectAll("g")
-    .data(years)
-    .join("g")
-    .attr("transform", (d, i) => {
-      const layerCenter = top + (i + 0.5) * layerHeight;
-      const labelOffset = yearOffsets.get(d.year);
-      return `translate(80, ${layerCenter + labelOffset})`;
-    });
-
-  labels.append("text")
-    .attr("class", "year-number")
-    .attr("fill", (d) => d.color)
-    .attr("font-size", 22)
-    .attr("font-weight", "bold")
-    .text((d) => d.year);
-
-  labels.append("text")
-    .attr("y", 22)
-    .attr("fill", "#d1d5db")
-    .attr("font-size", 13)
-    .text((d) => `${counts.get(d.year) || 0} games`);
-
-  const maxHoursSlider = document.querySelector("#max-hours");
-  const maxHoursValue = document.querySelector("#max-hours-value");
-  const resetSizeFiltersButton = document.querySelector("#reset-size-filters");
-  const sizeFilterStatus = document.querySelector("#size-filter-status");
-  const defaultMaxHours = 60;
-  const enabledSizeGroups = new Set(["under10", "10to30", "over30"]);
-
-  maxHoursSlider.max = String(Math.ceil(maxHours));
-  maxHoursSlider.value = String(Math.min(defaultMaxHours, Math.ceil(maxHours)));
-  maxHoursSlider.disabled = false;
-  resetSizeFiltersButton.disabled = false;
-
-  function sizeGroup(hours) {
-    if (hours <= 10) return "under10";
-    if (hours <= 30) return "10to30";
-    return "over30";
-  }
-
-  function applySizeFilters() {
-    const selectedMax = Number(maxHoursSlider.value);
-    const isVisible = (game) =>
-      game.hours <= selectedMax && enabledSizeGroups.has(sizeGroup(game.hours));
-
-    dotSelection.attr("display", (game) => isVisible(game) ? null : "none");
-
-    for (const year of years) {
-      const visibleCount = games.filter(
-        (game) => game.year === year.year && isVisible(game)
-      ).length;
-
-      labels.filter((item) => item.year === year.year)
-        .select("text:last-child")
-        .text(`${visibleCount.toLocaleString()} games`);
-    }
-
-    const visibleCount = games.filter(isVisible).length;
-    maxHoursValue.textContent = `${selectedMax} hours`;
-    sizeFilterStatus.textContent =
-      `${visibleCount.toLocaleString()} of ${games.length.toLocaleString()} games shown`;
-
-    sizeItems
-      .attr("aria-pressed", (item) => String(enabledSizeGroups.has(item.group)))
-      .attr("opacity", (item) => enabledSizeGroups.has(item.group) ? 1 : 0.35);
-  }
-
-  maxHoursSlider.addEventListener("input", applySizeFilters);
-  resetSizeFiltersButton.addEventListener("click", () => {
-    maxHoursSlider.value = String(Math.min(defaultMaxHours, Math.ceil(maxHours)));
-    enabledSizeGroups.clear();
-    ["under10", "10to30", "over30"].forEach((group) => enabledSizeGroups.add(group));
-    applySizeFilters();
-  });
-
-  if (isMsPacman) {
-    const bow = svg.append("g")
-      .attr("transform", "translate(747, 127) rotate(12)")
-      .attr("aria-hidden", "true");
-
-    bow.append("path")
-      .attr(
-        "d",
-        "M 0 0 C -31 -39 -65 -18 -38 7 C -62 29 -34 51 0 10 C 33 51 61 29 38 7 C 65 -18 31 -39 0 0 Z"
-      )
-      .attr("fill", "#FF0000")
-      .attr("stroke", "#B91C1C")
-      .attr("stroke-width", 4);
-
-    bow.append("circle")
-      .attr("r", 8)
-      .attr("fill", "#FF0000");
-  }
-
-  function applyPalette(palette) {
-    for (const [year, color] of palette) {
-      colors.set(year, color);
-    }
-
-    inside.selectAll("circle")
-      .attr("fill", (game) => colors.get(game.year));
-
-    labels.selectAll(".year-number")
-      .attr("fill", (year) => colors.get(year.year));
-
-    svg.select(".pacman-outline")
-      .attr(
-        "stroke",
-        palette === nostalgiaColors ? nostalgiaColors.get(2000) : "#facc15"
-      );
-  }
-
-  if (startInNostalgiaMode) {
-    applyPalette(nostalgiaColors);
-    nostalgiaButton?.setAttribute("aria-pressed", "true");
-    document.body.classList.add("nostalgia-mode");
-  }
-
-  if (nostalgiaButton) {
-    nostalgiaButton.addEventListener("click", () => {
-      const enabled = nostalgiaButton.getAttribute("aria-pressed") !== "true";
-      nostalgiaButton.setAttribute("aria-pressed", String(enabled));
-      applyPalette(enabled ? nostalgiaColors : originalColors);
-      document.body.classList.toggle("nostalgia-mode", enabled);
-    });
-  }
-
-  const sizeLegend = svg.append("g")
-    .attr("transform", `translate(${width / 2}, 780)`);
-
-  sizeLegend.append("text")
-    .attr("text-anchor", "middle")
-    .attr("y", -20)
-    .attr("fill", "white")
-    .attr("font-size", 16)
-    .attr("font-weight", "bold")
-    .text("Estimated main-story length (dot sizes cap at 60 hours)");
-
-  const exampleHours = [
-    { hours: 10, group: "under10", label: "≤10 hours" },
-    { hours: 30, group: "10to30", label: ">10–30 hours" },
-    { hours: 60, group: "over30", label: ">30 hours (size cap: 60)" }
-  ];
-  const itemSpacing = 190;
-
-  const sizeItems = sizeLegend.selectAll(".size-item")
-    .data(exampleHours)
-    .join("g")
-    .attr("class", "size-item")
-    .attr("role", "button")
-    .attr("tabindex", 0)
-    .attr("aria-label", (item) => `Toggle ${item.label}`)
-    .style("cursor", "pointer")
-    .attr(
-      "transform",
-      (item, i) =>
-        `translate(${(i - (exampleHours.length - 1) / 2) * itemSpacing}, 8)`
-    );
-
-  function toggleSizeGroup(item) {
-    if (enabledSizeGroups.has(item.group)) {
-      enabledSizeGroups.delete(item.group);
-    } else {
-      enabledSizeGroups.add(item.group);
-    }
-    applySizeFilters();
-  }
-
-  sizeItems
-    .on("click", (event, item) => toggleSizeGroup(item))
-    .on("keydown", (event, item) => {
+  const points = plot.selectAll("g.year-point")
+    .data(data.filter((d) => d.average !== null), (d) => d.year)
+    .join("g").attr("class", "year-point")
+    .attr("transform", (d) => `translate(${x(d.year)},${y(d.average)})`);
+  points.append("circle")
+    .attr("class", (d) => `point${d.year === selectedYear ? " selected" : ""}`)
+    .attr("r", (d) => d.year === selectedYear ? 7 : 5)
+    .attr("tabindex", 0).attr("role", "button")
+    .attr("aria-label", (d) => `${d.year}: ${formatHours(d.average)} average hours from ${formatCount(d.count)} titles. Select year.`)
+    .on("click", (_event, d) => setSelectedYear(d.year))
+    .on("keydown", (event, d) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        toggleSizeGroup(item);
+        setSelectedYear(d.year);
       }
-    });
+    })
+    .append("title")
+    .text((d) => `${d.year}: ${formatHours(d.average)} hours · n = ${formatCount(d.count)}`);
+  points.append("text").attr("class", "point-label")
+    .attr("y", -12).text((d) => `n=${formatCount(d.count)}`);
 
-  sizeItems.append("circle")
-    .attr("cx", -34)
-    .attr("r", (item) => radiusScale(item.hours))
-    .attr("fill", "none")
-    .attr("stroke", "white");
+  const selected = data.find((d) => d.year === selectedYear);
+  chartLegend.textContent = selected?.count
+    ? `${getSelectedGenre()} · ${selected.year}: ${formatHours(selected.average)} hours average · n = ${formatCount(selected.count)} title records`
+    : `${getSelectedGenre()} · no qualifying values for ${selectedYear}`;
+  chartAlt.textContent = data.map((d) =>
+    `${d.year}: ${d.average === null ? "no values" : `${formatHours(d.average)} hours, n=${d.count}`}`
+  ).join("; ");
+}
 
-  sizeItems.append("text")
-    .attr("x", -15)
-    .attr("y", 5)
-    .attr("fill", "white")
-    .attr("font-size", 14)
-    .text((item) => item.label);
+function getVisibleRows() {
+  const query = normalize(searchInput.value);
+  return qualifyingGames.filter((game) => {
+    if (game.year !== selectedYear) return false;
+    if (getSelectedGenre() !== "All genres" && !game.genres.includes(getSelectedGenre())) return false;
+    return !query || game.searchText.includes(query);
+  }).sort((a, b) => {
+    const comparison = sortKey === "main_story"
+      ? d3.ascending(a.mainStory, b.mainStory)
+      : d3.ascending(normalize(a.name), normalize(b.name));
+    return comparison * sortDirection;
+  });
+}
 
-  applySizeFilters();
+function renderTable() {
+  const rows = getVisibleRows();
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  currentPage = Math.min(currentPage, pageCount);
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+  const pageRows = rows.slice(startIndex, startIndex + PAGE_SIZE);
+  selectedYearLabel.textContent = String(selectedYear);
+  tableSummary.textContent = `${getSelectedGenre()} · ${formatCount(rows.length)} matching title records with positive main-story values`;
+  gamesBody.replaceChildren();
 
-  svg.append("text")
-    .attr("x", width / 2)
-    .attr("y", 835)
-    .attr("text-anchor", "middle")
-    .attr("fill", "#9ca3af")
-    .attr("font-size", 12)
-    .text(
-      "Source: HowLongToBeat dataset. Original game entries with a positive main-story estimate, released 2000–2004."
-    );
+  if (!pageRows.length) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 4;
+    cell.className = "hltb-empty";
+    cell.textContent = "No games match this year, genre, and search.";
+    row.append(cell);
+    gamesBody.append(row);
+  } else {
+    const fragment = document.createDocumentFragment();
+    for (const game of pageRows) {
+      const row = document.createElement("tr");
+      const cells = [
+        [game.name, ""],
+        [game.genres.join(", ") || "—", ""],
+        [game.platform || "—", ""],
+        [formatHours(game.mainStory), "numeric"]
+      ];
+      for (const [value, className] of cells) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        if (className) cell.className = className;
+        row.append(cell);
+      }
+      fragment.append(row);
+    }
+    gamesBody.append(fragment);
+  }
 
-  document.querySelector("#chart").replaceChildren(svg.node());
-  status.textContent =
-    `${games.length.toLocaleString()} HowLongToBeat games loaded for 2000–2004. Hover over a dot for details.`;
+  const first = rows.length ? startIndex + 1 : 0;
+  const last = Math.min(startIndex + PAGE_SIZE, rows.length);
+  pageStatus.textContent = `Showing ${formatCount(first)}–${formatCount(last)} of ${formatCount(rows.length)}`;
+  pageNumber.textContent = `Page ${currentPage} of ${pageCount}`;
+  previousButton.disabled = currentPage <= 1;
+  nextButton.disabled = currentPage >= pageCount;
+}
+
+function populateControls() {
+  const genreCounts = new Map();
+  for (const game of qualifyingGames) {
+    for (const genre of game.genres) genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1);
+  }
+  const genres = ["All genres", ...[...genreCounts.keys()].sort((a, b) =>
+    d3.ascending(a.toLocaleLowerCase(), b.toLocaleLowerCase())
+  )];
+  genreFilter.replaceChildren(...genres.map((genre) => new Option(genre, genre)));
+  yearFilter.replaceChildren(...years.map((year) => new Option(String(year), String(year))));
+  yearFilter.value = String(selectedYear);
+  genreFilter.disabled = false;
+  yearFilter.disabled = false;
+  searchInput.disabled = false;
+  scopeNote.textContent = `${formatCount(qualifyingGames.length)} qualifying title records · 2000–2008`;
+}
+
+function parseGames(rows) {
+  return rows.flatMap((row) => {
+    const yearText = String(row.release_year ?? "").trim();
+    const year = /^\d{4}$/.test(yearText) ? Number(yearText) : NaN;
+    const mainStory = Number(String(row.main_story ?? "").trim());
+    if (!Number.isInteger(year) || year < FIRST_YEAR || year > LAST_YEAR || !Number.isFinite(mainStory) || mainStory <= 0) return [];
+
+    const genres = [...new Set(String(row.genres ?? "").split(",").map((genre) => genre.trim()).filter(Boolean))];
+    const name = String(row.name ?? "Untitled").trim() || "Untitled";
+    const platform = String(row.platform ?? "").trim();
+    const developer = String(row.developer ?? "").trim();
+    return [{
+      year,
+      mainStory,
+      name,
+      platform,
+      developer,
+      genres,
+      searchText: normalize([name, platform, developer].join(" "))
+    }];
+  });
+}
+
+genreFilter.addEventListener("change", () => {
+  currentPage = 1;
+  renderChart();
+  renderTable();
+});
+yearFilter.addEventListener("change", () => setSelectedYear(yearFilter.value));
+searchInput.addEventListener("input", () => {
+  currentPage = 1;
+  renderTable();
+});
+previousButton.addEventListener("click", () => {
+  if (currentPage > 1) {
+    currentPage -= 1;
+    renderTable();
+  }
+});
+nextButton.addEventListener("click", () => {
+  currentPage += 1;
+  renderTable();
+});
+document.querySelectorAll(".hltb-sort").forEach((button) => {
+  button.addEventListener("click", () => {
+    const nextSort = button.dataset.sort;
+    if (sortKey === nextSort) sortDirection *= -1;
+    else {
+      sortKey = nextSort;
+      sortDirection = 1;
+    }
+    currentPage = 1;
+    renderTable();
+  });
+});
+
+let resizeFrame;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(() => {
+    if (qualifyingGames.length) renderChart();
+  });
+}).observe(chartContainer);
+
+try {
+  const rows = await d3.csv(DATA_URL);
+  qualifyingGames = parseGames(rows);
+  if (!qualifyingGames.length) throw new Error("No qualifying title rows were found in the 2000–2008 range.");
+  populateControls();
+  renderChart();
+  renderTable();
+  status.textContent = "";
 } catch (error) {
   console.error(error);
-  status.textContent =
-    "Could not load the chart. Make sure ms_pacman_games.csv is next to this script and open ms-pacman.html through a local web server.";
-  status.classList.add("error");
+  status.textContent = `Could not load ${DATA_URL}. Open this page through a local web server or GitHub Pages and confirm the CSV is in the project's data folder. ${error.message}`;
 }

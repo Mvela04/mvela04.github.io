@@ -37,7 +37,7 @@ try {
       title: row.Title,
       console: row["Release.Console"],
       year: Number(row["Release.Year"]),
-      hours: Number(row["Length.Main Story.Median"])
+      hours: Number(row["Length.Main Story.Average"])
     }))
     .filter((game) =>
       colors.has(game.year) &&
@@ -53,8 +53,8 @@ try {
   const width = 1000;
   const height = 850;
   const centerX = 520;
-  const centerY = 415;
-  const pacmanRadius = 320;
+  const centerY = 395;
+  const pacmanRadius = 310;
   const mouthAngle = Math.PI / 5;
 
   const top = centerY - pacmanRadius;
@@ -287,7 +287,7 @@ try {
     .attr("text-anchor", "middle")
     .attr("fill", "#cbd5e1")
     .attr("font-size", 15)
-    .text("Each dot is a game release. Dot area represents median main-story hours.");
+    .text("Each dot is a game release. Dot area represents average main-story hours.");
 
   const mouthDirection = isMsPacman ? -1 : 1;
   const upperMouthX =
@@ -346,7 +346,7 @@ try {
       `${game.title}\n` +
       `Console: ${game.console}\n` +
       `Year: ${game.year}\n` +
-      `Median main story: ${game.hours.toFixed(1)} hours`
+      `Average main story: ${game.hours.toFixed(1)} hours`
     );
 
   const counts = d3.rollup(
@@ -456,7 +456,7 @@ try {
     .attr("fill", "white")
     .attr("font-size", 16)
     .attr("font-weight", "bold")
-    .text("Median main-story length");
+    .text("Average main-story length");
 
   sizeLegend.append("text")
     .attr("text-anchor", "middle")
