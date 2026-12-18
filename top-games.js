@@ -1,5 +1,5 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
-import { bindNostalgiaToggle, getNostalgiaMode, NOSTALGIA_COLORS } from "./nostalgia.js";
+import { bindNostalgiaToggle } from "./nostalgia.js";
 
 const status = document.querySelector("#longest-status");
 const yearFilter = document.querySelector("#year-filter");
@@ -9,7 +9,6 @@ const count = document.querySelector("#longest-count");
 
 let games = [];
 let shortestFirst = false;
-let nostalgiaMode = getNostalgiaMode();
 
 function addStyles() {
   const style = document.createElement("style");
@@ -19,9 +18,21 @@ function addStyles() {
       --longest-accent: #00FFFF;
     }
 
-    body[class*="nostalgia"],
-    body[data-theme="nostalgia"] {
-      --longest-accent: #ED8433;
+    body.nostalgia-mode {
+      --longest-accent: #FFFD61;
+    }
+
+    body.nostalgia-mode .intro,
+    body.nostalgia-mode .longest-game-filter,
+    body.nostalgia-mode #longest-status,
+    body.nostalgia-mode #longest-summary,
+    body.nostalgia-mode #longest-count,
+    body.nostalgia-mode #longest-games-list td {
+      color: #634194;
+    }
+
+    body.nostalgia-mode .table-wrap thead th:not(:nth-child(3)) {
+      color: #7F7F7F;
     }
 
     #hours-sort {
@@ -95,9 +106,6 @@ function render() {
         row.append(cell);
       }
 
-      const yearColor = NOSTALGIA_COLORS.get(game.year);
-      if (nostalgiaMode && yearColor) row.children[1].style.color = yearColor;
-
       return row;
     })
   );
@@ -165,10 +173,7 @@ try {
   yearFilter.addEventListener("change", render);
 
   render();
-  bindNostalgiaToggle((enabled) => {
-    nostalgiaMode = enabled;
-    render();
-  });
+  bindNostalgiaToggle(() => {});
   status.textContent = "HowLongToBeat data loaded.";
 } catch (error) {
   console.error(error);

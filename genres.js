@@ -1,4 +1,4 @@
-import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
+import { bindNostalgiaToggle, NOSTALGIA_PALETTE } from "./nostalgia.js";
 
 (async () => {
   const d3 = await import("https://cdn.jsdelivr.net/npm/d3@7/+esm");
@@ -173,7 +173,7 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
     .attr("fill", "#d1d5db")
     .attr("font-size", 15)
     .text(
-      "Average of game-level median main-story durations, 2005–2008"
+      "Average of game-level average main-story durations, 2005–2008"
     );
 
   // Legend.
@@ -234,6 +234,9 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
 
     // Genre title.
     panel.append("text")
+      .attr("class", "genre-title")
+      .attr("data-base-color", series.color)
+      .attr("data-nostalgia-color", NOSTALGIA_PALETTE[genres.indexOf(series.name) % NOSTALGIA_PALETTE.length])
       .attr("x", 18)
       .attr("y", 26)
       .attr("fill", series.color)
@@ -262,6 +265,7 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
     // Thick overall yearly average.
     chart.append("path")
       .datum(overall)
+      .attr("class", "overall-line")
       .attr("fill", "none")
       .attr("stroke", "white")
       .attr("stroke-width", 5)
@@ -274,6 +278,9 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
     // Genre average.
     chart.append("path")
       .datum(series.values)
+      .attr("class", "genre-line")
+      .attr("data-base-color", series.color)
+      .attr("data-nostalgia-color", NOSTALGIA_PALETTE[genres.indexOf(series.name) % NOSTALGIA_PALETTE.length])
       .attr("fill", "none")
       .attr("stroke", series.color)
       .attr("stroke-width", 3)
@@ -313,6 +320,7 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
       )
       .join("circle")
       .attr("class", "genre-point")
+      .attr("data-nostalgia-color", NOSTALGIA_PALETTE[genres.indexOf(series.name) % NOSTALGIA_PALETTE.length])
       .attr("data-year", (value) => value.year)
       .attr("data-base-color", series.color)
       .attr("cx", (value) => x(value.year))
@@ -338,6 +346,7 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
       )
       .join("text")
       .attr("class", "sample-label")
+      .attr("data-nostalgia-color", NOSTALGIA_PALETTE[genres.indexOf(series.name) % NOSTALGIA_PALETTE.length])
       .attr("data-year", (value) => value.year)
       .attr("data-base-color", series.color)
       .attr("x", (value) => x(value.year))
@@ -427,34 +436,37 @@ import { bindNostalgiaToggle, NOSTALGIA_COLORS } from "./nostalgia.js";
 
   const svgNode = svg.node();
   bindNostalgiaToggle((enabled) => {
-    const colorForYear = (year, fallback) => enabled
-      ? NOSTALGIA_COLORS.get(Number(year)) || fallback
-      : fallback;
     const chartSelection = d3.select(svgNode);
+
     chartSelection.selectAll(".overall-point")
-      .attr("fill", (value) => colorForYear(value.year, "white"));
-    chartSelection.selectAll(".genre-point")
-      .attr("fill", function(value) {
-        const base = this.getAttribute("data-base-color");
-        return colorForYear(value.year, base);
-      });
-    chartSelection.selectAll(".sample-label")
-      .attr("fill", function(value) {
-        const base = this.getAttribute("data-base-color");
-        return colorForYear(value.year, base);
-      });
-    chartSelection.selectAll(".year-tick")
+      .attr("fill", enabled ? NOSTALGIA_PALETTE[0] : "white");
+
+    chartSelection.selectAll(".overall-line")
+      .attr("stroke", enabled ? NOSTALGIA_PALETTE[0] : "white");
+
+    chartSelection.selectAll(".genre-title, .genre-point, .sample-label")
       .attr("fill", function() {
-        return colorForYear(this.dataset.year, "white");
+        return enabled
+          ? this.getAttribute("data-nostalgia-color")
+          : this.getAttribute("data-base-color");
+      });
+
+    chartSelection.selectAll(".genre-line")
+      .attr("stroke", function() {
+        return enabled
+          ? this.getAttribute("data-nostalgia-color")
+          : this.getAttribute("data-base-color");
       });
   });
+
   return svgNode;
 })()
 .then((chart) => {
   document.querySelector("#genre-chart").append(chart);
-  document.querySelector("#status").textContent = "";
+  document.querySelector("#status").textContent = "";a
 })
 .catch((error) => {
   console.error(error);
-  document.querySelector("#status").textContent = `Could not load the genre chart. Check data/video_games.csv and open the page through a local web server. ${error.message}`;
+  document.querySelector("#status").textContent =
+    `Could not load the genre chart. Check data/video_games.csv and open the page through a local web server. ${error.message}`;
 });

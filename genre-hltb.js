@@ -1,5 +1,5 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
-import { bindNostalgiaToggle, getNostalgiaMode, NOSTALGIA_COLORS } from "./nostalgia.js";
+import { bindNostalgiaToggle, getNostalgiaMode, NOSTALGIA_PALETTE } from "./nostalgia.js";
 
 const FIRST_YEAR = 2000;
 const LAST_YEAR = 2008;
@@ -100,10 +100,6 @@ function renderChart() {
   plot.append("g").attr("class", "axis")
     .attr("transform", `translate(0,${innerHeight})`)
     .call(d3.axisBottom(x).tickValues(years).tickFormat(d3.format("d")).tickSizeOuter(0));
-  plot.selectAll(".axis .tick text")
-    .style("fill", (year) => NOSTALGIA_COLORS.get(Number(year)) && nostalgiaMode
-      ? NOSTALGIA_COLORS.get(Number(year))
-      : null);
   plot.append("text").attr("class", "axis-label")
     .attr("transform", "rotate(-90)").attr("x", -innerHeight / 2).attr("y", -51)
     .attr("text-anchor", "middle").text("Average main story (hours)");
@@ -111,7 +107,7 @@ function renderChart() {
   const line = d3.line().defined((d) => d.average !== null)
     .x((d) => x(d.year)).y((d) => y(d.average));
   plot.append("path").datum(data).attr("class", "avg-line").attr("d", line)
-    .style("stroke", nostalgiaMode ? NOSTALGIA_COLORS.get(2005) : null);
+    .style("stroke", nostalgiaMode ? NOSTALGIA_PALETTE[0] : null);
 
   const points = plot.selectAll("g.year-point")
     .data(data.filter((d) => d.average !== null), (d) => d.year)
@@ -120,13 +116,13 @@ function renderChart() {
   points.append("circle")
     .attr("class", "point")
     .attr("r", 6)
-    .style("fill", (d) => nostalgiaMode ? NOSTALGIA_COLORS.get(d.year) || null : null)
-    .style("stroke", (d) => nostalgiaMode ? NOSTALGIA_COLORS.get(d.year) || null : null)
+    .style("fill", nostalgiaMode ? NOSTALGIA_PALETTE[1] : null)
+    .style("stroke", nostalgiaMode ? NOSTALGIA_PALETTE[1] : null)
     .attr("aria-label", (d) => `${d.year}: ${formatHours(d.average)} average hours from ${formatCount(d.count)} titles`)
     .append("title")
     .text((d) => `${d.year}: ${formatHours(d.average)} hours · n = ${formatCount(d.count)}`);
   points.append("text").attr("class", "point-label")
-    .style("fill", (d) => nostalgiaMode ? NOSTALGIA_COLORS.get(d.year) || null : null)
+    .style("fill", nostalgiaMode ? NOSTALGIA_PALETTE[2] : null)
     .attr("y", -14).text((d) => `n=${formatCount(d.count)}`);
 
   chartLegend.textContent = `${genre} · average main-story hours by release year · n labels show title records`;
